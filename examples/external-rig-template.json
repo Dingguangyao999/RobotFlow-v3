@@ -1,0 +1,233 @@
+{
+  "schema": 2,
+  "run": "offline_example",
+  "platform": "ubuntu",
+  "ubuntu": {
+    "distro": "22.04",
+    "lerobotSource": "auto",
+    "canBitrate": 1000000,
+    "canDbitrate": 5000000,
+    "canFd": true,
+    "usbLowLatency": true,
+    "videoBackend": "pyav",
+    "vcodec": "libsvtav1"
+  },
+  "hardware": "lab_dual_demo",
+  "deviceId": "demo_only",
+  "calibration": "v1",
+  "ports": [],
+  "leaders": [],
+  "custom": {
+    "robot": "",
+    "teacher": "",
+    "robotParams": {},
+    "teacherParams": {},
+    "state": [],
+    "action": [],
+    "unit": "",
+    "space": "",
+    "tool": ""
+  },
+  "customCatalog": {
+    "hardware": [
+      {
+        "key": "lab_dual_demo",
+        "title": "实验室双臂示例（占位）",
+        "desc": "用于验证自定义字段与单位，需外部驱动",
+        "category": "自定义",
+        "robot": "lab_dual_follower",
+        "teacher": "",
+        "driver": "",
+        "role": "双臂",
+        "bus": "custom",
+        "unit": "mixed",
+        "space": "joint_position",
+        "tool": "width_mm",
+        "state": [
+          "left.shoulder",
+          "left.elbow",
+          "left.width",
+          "right.shoulder",
+          "right.elbow",
+          "right.width"
+        ],
+        "action": [
+          "left.shoulder",
+          "left.elbow",
+          "left.width",
+          "right.shoulder",
+          "right.elbow",
+          "right.width"
+        ],
+        "portKeys": [],
+        "units": {
+          "left.shoulder": "rad",
+          "left.elbow": "rad",
+          "left.width": "mm",
+          "right.shoulder": "rad",
+          "right.elbow": "rad",
+          "right.width": "mm"
+        },
+        "defaultPortsUbuntu": [],
+        "defaultLeadersUbuntu": [],
+        "defaultPortsWindows": [],
+        "defaultLeadersWindows": [],
+        "cameraDefaults": [
+          {
+            "key": "front",
+            "type": "opencv",
+            "index": "0",
+            "width": 640,
+            "height": 480,
+            "fps": null,
+            "useDepth": false,
+            "extraParams": {}
+          },
+          {
+            "key": "side",
+            "type": "opencv",
+            "index": "1",
+            "width": 640,
+            "height": 480,
+            "fps": null,
+            "useDepth": false,
+            "extraParams": {}
+          }
+        ],
+        "supportLevel": "external",
+        "requiresPlugin": true,
+        "safetyNotes": "此示例未绑定任何实物，关节、单位、驱动名称仅作格式演示。请勿用于控制 G1 或其他真实设备。"
+      }
+    ],
+    "policies": [],
+    "optimizations": []
+  },
+  "cameras": [
+    {
+      "key": "front",
+      "type": "opencv",
+      "index": "0",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "extraParams": {}
+    },
+    {
+      "key": "side",
+      "type": "opencv",
+      "index": "1",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "extraParams": {}
+    }
+  ],
+  "task": "把红色方块放进托盘",
+  "dataset": "local/lab_dual_example",
+  "root": "datasets/lab_dual_example",
+  "fps": 30,
+  "episodes": 20,
+  "collection": {
+    "episodeTimeS": 60,
+    "resetTimeS": 15,
+    "displayData": false,
+    "multiTasks": [
+      "把红色方块放进托盘",
+      "把蓝色方块放进托盘"
+    ],
+    "videoEncoding": true
+  },
+  "dataPipeline": {
+    "renameMap": {},
+    "editOps": {
+      "modifyTasksText": "",
+      "deleteEpisodes": "",
+      "splitRatio": "0.9,0.1",
+      "mergeRepoIds": [],
+      "removeFeatures": [],
+      "mergeRoots": []
+    }
+  },
+  "training": {
+    "steps": 20000,
+    "saveFreq": 5000,
+    "logFreq": 100,
+    "evalFreq": 0,
+    "seed": 42,
+    "device": "cuda",
+    "duration": 20,
+    "resume": false,
+    "evalSplit": 0.1
+  },
+  "variants": [
+    {
+      "variantId": "act_base",
+      "label": "ACT 原生基线",
+      "policyId": "act",
+      "base": "",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 1e-05,
+      "weightDecay": 0.0001,
+      "gradClipNorm": 10,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 100,
+      "nActionSteps": 100,
+      "lossConfig": {
+        "kl_weight": 10
+      },
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    },
+    {
+      "variantId": "diffusion_base",
+      "label": "Diffusion 基线",
+      "policyId": "diffusion",
+      "base": "",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 0.0001,
+      "weightDecay": 1e-06,
+      "gradClipNorm": 10,
+      "optimizerType": "adam",
+      "schedulerType": "",
+      "chunkSize": 16,
+      "nActionSteps": 8,
+      "lossConfig": {},
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    },
+    {
+      "variantId": "pi05_vanilla",
+      "label": "π0.5 原生",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 2,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {},
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    }
+  ],
+  "results": [],
+  "trainingLogs": []
+}

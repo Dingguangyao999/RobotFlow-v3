@@ -1,0 +1,597 @@
+{
+  "policies": [
+    {
+      "id": "act",
+      "title": "ACT",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "动作分块 Transformer，适合单任务视觉基线。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": true,
+      "supportsDdim": false,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 1e-05,
+      "defaultChunkSize": 100,
+      "defaultActionSteps": 100,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作 L1 + CVAE KL 散度，kl_weight 调节 KL 项。",
+      "vramHintGb": 6,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "photometric_aug",
+        "temporal_ensembling"
+      ],
+      "paramsSchema": [
+        {
+          "key": "kl_weight",
+          "label": "KL 权重",
+          "type": "float",
+          "default": 10,
+          "min": 0,
+          "max": 100000,
+          "options": []
+        },
+        {
+          "key": "use_vae",
+          "label": "启用变分编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "latent_dim",
+          "label": "潜变量维度",
+          "type": "int",
+          "default": 32,
+          "min": 1,
+          "max": 4096,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.0001,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "cpu"
+    },
+    {
+      "id": "diffusion",
+      "title": "Diffusion Policy",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "条件扩散去噪，预测窗口使用 horizon。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "diffusion",
+      "stats": [
+        "min",
+        "max"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": true,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 16,
+      "defaultActionSteps": 8,
+      "defaultOptimizer": "adam",
+      "defaultScheduler": "",
+      "chunkSizeKey": "horizon",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "条件去噪 MSE，推理采样次数与训练扩散步数分开设置。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "ddim_fast",
+        "ddim_rollout",
+        "photometric_aug"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_train_timesteps",
+          "label": "训练扩散时间步数",
+          "type": "int",
+          "default": 100,
+          "min": 1,
+          "max": 10000,
+          "options": []
+        },
+        {
+          "key": "n_obs_steps",
+          "label": "观察历史长度",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 128,
+          "options": []
+        },
+        {
+          "key": "crop_ratio",
+          "label": "裁切比例（1.0=不裁切）",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 1.0,
+          "options": []
+        },
+        {
+          "key": "do_mask_loss_for_padding",
+          "label": "屏蔽回合末尾填充损失",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "use_separate_rgb_encoder_per_camera",
+          "label": "多相机独立视觉编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-06,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "cpu"
+    },
+    {
+      "id": "vqbet",
+      "title": "VQ-BeT",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "动作块由 action_chunk_size 控制，预测 token 数单独配置。当前 LeRobot 没有 vqbet 这个 extra。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "",
+      "stats": [
+        "min",
+        "max"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 5,
+      "defaultActionSteps": null,
+      "defaultOptimizer": "adam",
+      "defaultScheduler": "",
+      "chunkSizeKey": "action_chunk_size",
+      "actionStepsKey": null,
+      "lossHint": "离散动作码分类与连续偏移回归。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "image_aug"
+      ],
+      "paramsSchema": [
+        {
+          "key": "n_obs_steps",
+          "label": "观察历史长度",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 128,
+          "options": []
+        },
+        {
+          "key": "n_action_pred_token",
+          "label": "预测动作 token 数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 128,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-06,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi0",
+      "title": "π0",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "语言条件下的连续动作，核对基础权重和视角。",
+      "backend": "lerobot",
+      "base": "lerobot/pi0_base",
+      "extra": "pi",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "流匹配速度场回归。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "rtc_guided",
+        "peft_lora",
+        "train_perf_pack"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_inference_steps",
+          "label": "流匹配采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi05",
+      "title": "π0.5",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "按分位数归一化，检查任务文本与 q01/q99。",
+      "backend": "lerobot",
+      "base": "lerobot/pi05_base",
+      "extra": "pi",
+      "stats": [
+        "q01",
+        "q99"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "流匹配速度场回归，归一化统计与数据表示需一致。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "pi05_freeze_vision",
+        "photometric_aug",
+        "rtc_trained",
+        "train_perf_pack",
+        "pi05_rollout_fast"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_inference_steps",
+          "label": "流匹配采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        },
+        {
+          "key": "empty_cameras",
+          "label": "空相机补位槽数（多视角对齐）",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 4,
+          "options": []
+        },
+        {
+          "key": "scheduler_warmup_steps",
+          "label": "余弦预热步数",
+          "type": "int",
+          "default": 1000,
+          "min": 0,
+          "max": 100000,
+          "options": []
+        },
+        {
+          "key": "scheduler_decay_steps",
+          "label": "余弦衰减总步数",
+          "type": "int",
+          "default": 30000,
+          "min": 1,
+          "max": 10000000,
+          "options": []
+        },
+        {
+          "key": "scheduler_decay_lr",
+          "label": "余弦终点学习率",
+          "type": "float",
+          "default": 2.5e-06,
+          "min": 0,
+          "max": 1,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi0_fast",
+      "title": "π0-FAST",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "离散动作分词器需单独审核其实现和依赖版本。",
+      "backend": "lerobot",
+      "base": "lerobot/pi0fast-base",
+      "extra": "pi",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": false,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "自回归动作 token 交叉熵。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "peft_lora",
+        "train_perf_pack"
+      ],
+      "paramsSchema": [
+        {
+          "key": "tokenizer_max_length",
+          "label": "输入序列上限",
+          "type": "int",
+          "default": 256,
+          "min": 1,
+          "max": 8192,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "smolvla",
+      "title": "SmolVLA",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "轻量语言条件对照，按本体微调。",
+      "backend": "lerobot",
+      "base": "lerobot/smolvla_base",
+      "extra": "smolvla",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 4,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作专家的流匹配损失。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "rtc_guided",
+        "peft_lora"
+      ],
+      "paramsSchema": [
+        {
+          "key": "freeze_vision_encoder",
+          "label": "冻结视觉编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "train_expert_only",
+          "label": "仅训练动作专家",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "num_steps",
+          "label": "采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-10,
+      "defaultClip": 10,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "groot",
+      "title": "GR00T N1.7",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "N1.7 专用配置。需按权重核对 embodiment、归一化和动作窗口，不能直接加载 N1.5。",
+      "backend": "lerobot",
+      "base": "nvidia/GR00T-N1.7-3B",
+      "extra": "groot",
+      "stats": [],
+      "language": true,
+      "maxDim": 132,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 40,
+      "defaultActionSteps": 40,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作头流匹配损失，检查分段动作与归一化。",
+      "vramHintGb": 24,
+      "expectedCameras": [
+        "front",
+        "wrist"
+      ],
+      "recommendedOpts": [],
+      "paramsSchema": [
+        {
+          "key": "tune_llm",
+          "label": "微调语言骨干",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "tune_visual",
+          "label": "微调视觉骨干",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "tune_projector",
+          "label": "微调投影层",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-05,
+      "defaultClip": 1,
+      "policyClip": false,
+      "configLevel": "config"
+    },
+    {
+      "id": "xvla",
+      "title": "X-VLA",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "动作模式需匹配本体。域特征使用 domain_feature_key，不能用数值 domain_id 代替。",
+      "backend": "lerobot",
+      "base": "lerobot/xvla-base",
+      "extra": "xvla",
+      "stats": [],
+      "language": true,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 32,
+      "defaultActionSteps": 32,
+      "defaultOptimizer": "xvla-adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "软提示条件下的流匹配动作回归。",
+      "vramHintGb": 16,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "peft_lora"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_denoising_steps",
+          "label": "去噪步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0,
+      "defaultClip": 10,
+      "policyClip": true,
+      "configLevel": "config",
+      "maxStateDim": 32,
+      "maxActionDim": 20
+    }
+  ]
+}

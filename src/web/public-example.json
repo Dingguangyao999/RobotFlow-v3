@@ -1,0 +1,203 @@
+{
+  "info": {
+    "codebase_version": "v3.0",
+    "robot_type": "so100_follower",
+    "fps": 30,
+    "total_episodes": 50,
+    "total_frames": 11939,
+    "features": {
+      "action": {
+        "dtype": "float32",
+        "shape": [
+          6
+        ],
+        "names": [
+          "shoulder_pan.pos",
+          "shoulder_lift.pos",
+          "elbow_flex.pos",
+          "wrist_flex.pos",
+          "wrist_roll.pos",
+          "gripper.pos"
+        ],
+        "fps": 30
+      },
+      "observation.state": {
+        "dtype": "float32",
+        "shape": [
+          6
+        ],
+        "names": [
+          "shoulder_pan.pos",
+          "shoulder_lift.pos",
+          "elbow_flex.pos",
+          "wrist_flex.pos",
+          "wrist_roll.pos",
+          "gripper.pos"
+        ],
+        "fps": 30
+      },
+      "observation.images.up": {
+        "dtype": "video",
+        "shape": [
+          480,
+          640,
+          3
+        ],
+        "names": [
+          "height",
+          "width",
+          "channels"
+        ],
+        "info": {
+          "video.height": 480,
+          "video.width": 640,
+          "video.codec": "av1",
+          "video.pix_fmt": "yuv420p",
+          "video.is_depth_map": false,
+          "video.fps": 30,
+          "video.channels": 3,
+          "has_audio": false
+        }
+      },
+      "observation.images.side": {
+        "dtype": "video",
+        "shape": [
+          480,
+          640,
+          3
+        ],
+        "names": [
+          "height",
+          "width",
+          "channels"
+        ],
+        "info": {
+          "video.height": 480,
+          "video.width": 640,
+          "video.codec": "av1",
+          "video.pix_fmt": "yuv420p",
+          "video.is_depth_map": false,
+          "video.fps": 30,
+          "video.channels": 3,
+          "has_audio": false
+        }
+      },
+      "timestamp": {
+        "dtype": "float32",
+        "shape": [
+          1
+        ],
+        "names": null,
+        "fps": 30
+      },
+      "frame_index": {
+        "dtype": "int64",
+        "shape": [
+          1
+        ],
+        "names": null,
+        "fps": 30
+      },
+      "episode_index": {
+        "dtype": "int64",
+        "shape": [
+          1
+        ],
+        "names": null,
+        "fps": 30
+      },
+      "index": {
+        "dtype": "int64",
+        "shape": [
+          1
+        ],
+        "names": null,
+        "fps": 30
+      },
+      "task_index": {
+        "dtype": "int64",
+        "shape": [
+          1
+        ],
+        "names": null,
+        "fps": 30
+      }
+    }
+  },
+  "stats": {
+    "action": {
+      "min": [
+        -93.45587921142578,
+        -100,
+        12.972234725952148,
+        33.53166198730469,
+        -92.77167510986328,
+        0
+      ],
+      "max": [
+        88.01470947265625,
+        8.12631607055664,
+        100,
+        99.4900131225586,
+        -20,
+        32.99845504760742
+      ],
+      "mean": [
+        8.021068880122474,
+        -55.962356364170866,
+        65.255668370146,
+        69.18185073593092,
+        -53.41991514120782,
+        6.848938814508764
+      ],
+      "std": [
+        44.56300727198868,
+        36.4850863170831,
+        29.011993080170146,
+        13.238104064665087,
+        17.7644208642342,
+        8.999043111627136
+      ],
+      "count": [
+        11939
+      ]
+    },
+    "observation.state": {
+      "min": [
+        -92.65469360351562,
+        -98.91122436523438,
+        16.808605194091797,
+        34.03984832763672,
+        -92.28327178955078,
+        1.208053708076477
+      ],
+      "max": [
+        88.10379028320312,
+        8.793970108032227,
+        99.37248229980469,
+        98.64349365234375,
+        -20.19536018371582,
+        32.68456268310547
+      ],
+      "mean": [
+        7.987028920168213,
+        -55.18078937174258,
+        66.77626927288965,
+        69.25251005162984,
+        -53.438878098447994,
+        8.11227075633656
+      ],
+      "std": [
+        44.49175712848846,
+        36.826997024255135,
+        27.708361257092236,
+        13.013156436455924,
+        17.702962275628042,
+        8.404754152412938
+      ],
+      "count": [
+        11939
+      ]
+    }
+  }
+}

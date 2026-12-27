@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>RobotFlow v3 Studio · 多本体按键式数采 &amp; π0.5 VLA 全流程工作台</title>
+<style>/*@@CSS@@*/</style>
+</head>
+<body>
+<div class="page">
+<aside>
+  <div class="brand">
+    <svg width="35" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <path d="M5 28h8m-4 0V17L24 7l6 10" stroke="#73e3bd" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="9" cy="17" r="4" fill="#132e2f" stroke="#f6faf7" stroke-width="2.5"/>
+      <circle cx="24" cy="7" r="4" fill="#132e2f" stroke="#f6faf7" stroke-width="2.5"/>
+      <path d="m30 16 3 5-4 4m1-9-6 1-1 5" stroke="#f6faf7" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+    <div>RobotFlow<small>多本体 Studio 工作台 v3.0</small></div>
+  </div>
+  <div class="sidebarLabel">VLA PIPELINE</div>
+  <nav id="nav" aria-label="工作台导航"></nav>
+  <div id="summary"></div>
+  <div class="foot"><i></i> 离线本地运行 · 零外网请求<br><span>可扩展注册表 / Ubuntu 优先</span></div>
+</aside>
+<div class="workspace">
+  <header>
+    <div class="crumb"><b id="current"></b><span id="hint"></span></div>
+    <div class="row">
+      <div id="studioStatus" class="row"></div>
+      <button data-act="jump" data-key="6" class="small">扩展注册表</button>
+      <button data-act="open">我的方案</button>
+      <button data-act="save">保存</button>
+      <button class="primary" data-act="python">导出 Python ↓</button>
+    </div>
+  </header>
+  <div class="body">
+    <div id="notice" role="status"></div>
+    <main id="main"></main>
+  </div>
+</div>
+</div>
+<dialog id="dialog"><div id="modal"></div></dialog>
+<input type="file" id="loadFile" accept=".json,application/json" hidden>
+<input type="file" id="loadData" multiple accept=".json,application/json" hidden>
+<input type="file" id="loadRegistry" accept=".json,application/json" hidden>
+<input type="file" id="loadTrainLog" multiple accept=".json,.jsonl,.csv,.txt" hidden>
+<script type="application/json" id="catalog">@@CAT@@</script>
+<script type="application/json" id="example">@@EX@@</script>
+<script type="application/json" id="sample">@@META@@</script>
+<script type="application/octet-stream" id="runner">@@PY@@</script>
+<script type="application/octet-stream" id="preflight">@@PREFLIGHT@@</script>
+<script>/*@@JS@@*/</script>
+</body>
+</html>

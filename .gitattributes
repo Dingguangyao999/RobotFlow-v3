@@ -1,0 +1,7 @@
+# Keep portable runners, catalogs and Ubuntu scripts usable after a Windows checkout.
+src/*.py text eol=lf
+src/*.json text eol=lf
+src/registry/*.json text eol=lf
+src/scripts/*.sh text eol=lf
+launch_studio.sh text eol=lf
+src/tests/*.py text eol=lf

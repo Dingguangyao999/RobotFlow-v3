@@ -1,0 +1,74 @@
+{
+  "hardware": [
+    {
+      "key": "lab_dual_demo",
+      "title": "实验室双臂示例（占位）",
+      "desc": "用于验证自定义字段与单位，需外部驱动",
+      "category": "自定义",
+      "robot": "lab_dual_follower",
+      "teacher": "",
+      "driver": "",
+      "role": "双臂",
+      "bus": "custom",
+      "unit": "mixed",
+      "space": "joint_position",
+      "tool": "width_mm",
+      "state": [
+        "left.shoulder",
+        "left.elbow",
+        "left.width",
+        "right.shoulder",
+        "right.elbow",
+        "right.width"
+      ],
+      "action": [
+        "left.shoulder",
+        "left.elbow",
+        "left.width",
+        "right.shoulder",
+        "right.elbow",
+        "right.width"
+      ],
+      "portKeys": [],
+      "units": {
+        "left.shoulder": "rad",
+        "left.elbow": "rad",
+        "left.width": "mm",
+        "right.shoulder": "rad",
+        "right.elbow": "rad",
+        "right.width": "mm"
+      },
+      "defaultPortsUbuntu": [],
+      "defaultLeadersUbuntu": [],
+      "defaultPortsWindows": [],
+      "defaultLeadersWindows": [],
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "external",
+      "requiresPlugin": true,
+      "safetyNotes": "此示例未绑定任何实物，关节、单位、驱动名称仅作格式演示。请勿用于控制 G1 或其他真实设备。"
+    }
+  ],
+  "policies": [],
+  "optimizations": []
+}

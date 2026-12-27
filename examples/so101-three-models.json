@@ -1,0 +1,168 @@
+{
+  "schema": 2,
+  "run": "pick_compare_01",
+  "platform": "ubuntu",
+  "ubuntu": {
+    "distro": "22.04",
+    "lerobotSource": "auto",
+    "canBitrate": 1000000,
+    "canDbitrate": 5000000,
+    "canFd": true,
+    "usbLowLatency": true,
+    "videoBackend": "pyav",
+    "vcodec": "libsvtav1"
+  },
+  "hardware": "so101",
+  "deviceId": "arm01",
+  "calibration": "v1",
+  "ports": [
+    "/dev/ttyACM0"
+  ],
+  "leaders": [
+    "/dev/ttyACM1"
+  ],
+  "custom": {
+    "robot": "",
+    "teacher": "",
+    "robotParams": {},
+    "teacherParams": {},
+    "state": [],
+    "action": [],
+    "unit": "",
+    "space": "",
+    "tool": ""
+  },
+  "customCatalog": {
+    "hardware": [],
+    "policies": [],
+    "optimizations": []
+  },
+  "cameras": [
+    {
+      "key": "front",
+      "type": "opencv",
+      "index": "0",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "extraParams": {}
+    },
+    {
+      "key": "side",
+      "type": "opencv",
+      "index": "1",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "extraParams": {}
+    }
+  ],
+  "task": "把红色方块放进托盘",
+  "dataset": "local/so101_pickplace",
+  "root": "datasets/so101_pickplace",
+  "fps": 30,
+  "episodes": 20,
+  "collection": {
+    "episodeTimeS": 60,
+    "resetTimeS": 15,
+    "displayData": false,
+    "multiTasks": [
+      "把红色方块放进托盘",
+      "把蓝色方块放进托盘"
+    ],
+    "videoEncoding": true
+  },
+  "dataPipeline": {
+    "renameMap": {},
+    "editOps": {
+      "modifyTasksText": "",
+      "deleteEpisodes": "",
+      "splitRatio": "0.9,0.1",
+      "mergeRepoIds": [],
+      "removeFeatures": [],
+      "mergeRoots": []
+    }
+  },
+  "training": {
+    "steps": 20000,
+    "saveFreq": 5000,
+    "logFreq": 100,
+    "evalFreq": 0,
+    "seed": 42,
+    "device": "cuda",
+    "duration": 20,
+    "resume": false,
+    "evalSplit": 0.1
+  },
+  "variants": [
+    {
+      "variantId": "act_base",
+      "label": "ACT 原生基线",
+      "policyId": "act",
+      "base": "",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 1e-05,
+      "weightDecay": 0.0001,
+      "gradClipNorm": 10,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 100,
+      "nActionSteps": 100,
+      "lossConfig": {
+        "kl_weight": 10
+      },
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    },
+    {
+      "variantId": "diffusion_base",
+      "label": "Diffusion 基线",
+      "policyId": "diffusion",
+      "base": "",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 0.0001,
+      "weightDecay": 1e-06,
+      "gradClipNorm": 10,
+      "optimizerType": "adam",
+      "schedulerType": "",
+      "chunkSize": 16,
+      "nActionSteps": 8,
+      "lossConfig": {},
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    },
+    {
+      "variantId": "pi05_vanilla",
+      "label": "π0.5 原生",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 2,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {},
+      "renameMap": {},
+      "optimizations": [],
+      "params": {},
+      "rolloutParams": {}
+    }
+  ],
+  "results": [],
+  "trainingLogs": []
+}

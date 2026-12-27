@@ -1,0 +1,191 @@
+{
+  "schema": 2,
+  "version": "0.7.1",
+  "ref": "d490e472a5d1a207cfe0255caaaf74b6d66e4656",
+  "ubuntuPresets": {
+    "defaults": {
+      "distro": "22.04",
+      "lerobotSource": "auto",
+      "canBitrate": 1000000,
+      "canDbitrate": 5000000,
+      "canFd": true,
+      "usbLowLatency": true,
+      "videoBackend": "pyav",
+      "vcodec": "libsvtav1"
+    },
+    "distros": {
+      "22.04": {
+        "packages": [
+          "git",
+          "git-lfs",
+          "build-essential",
+          "pkg-config",
+          "cmake",
+          "ffmpeg",
+          "v4l-utils",
+          "usbutils",
+          "udev",
+          "iproute2",
+          "can-utils",
+          "libgl1",
+          "libglib2.0-0",
+          "libavcodec-dev",
+          "libavformat-dev",
+          "libavutil-dev",
+          "libswscale-dev",
+          "libavdevice-dev",
+          "libavfilter-dev",
+          "libswresample-dev",
+          "libusb-1.0-0-dev"
+        ]
+      },
+      "24.04": {
+        "packages": [
+          "git",
+          "git-lfs",
+          "build-essential",
+          "pkg-config",
+          "cmake",
+          "ffmpeg",
+          "v4l-utils",
+          "usbutils",
+          "udev",
+          "iproute2",
+          "can-utils",
+          "libgl1",
+          "libglib2.0-0t64",
+          "libavcodec-dev",
+          "libavformat-dev",
+          "libavutil-dev",
+          "libswscale-dev",
+          "libavdevice-dev",
+          "libavfilter-dev",
+          "libswresample-dev",
+          "libusb-1.0-0-dev"
+        ]
+      }
+    },
+    "defaultExtras": [
+      "core_scripts",
+      "training"
+    ],
+    "cameraExtras": {
+      "intelrealsense": "intelrealsense"
+    },
+    "groups": [
+      "dialout",
+      "video"
+    ],
+    "udev": {
+      "serial": "SUBSYSTEM==\"tty\", ATTRS{serial}==\"REPLACE_{serial_value}\", GROUP=\"dialout\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "camera": "SUBSYSTEM==\"video4linux\", ATTR{index}==\"0\", ATTRS{serial}==\"REPLACE_{serial_value}\", GROUP=\"video\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "cameraByPath": "# 若相机无唯一 ATTRS{serial}，可按固定 USB 物理口绑定：SUBSYSTEM==\"video4linux\", ATTR{index}==\"0\", KERNELS==\"REPLACE_USB_BUS_PATH\", GROUP=\"video\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "latency": "ACTION==\"add\", SUBSYSTEM==\"tty\", KERNEL==\"ttyUSB[0-9]*\", ATTRS{serial}==\"REPLACE_{serial_value}\", TEST==\"device/latency_timer\", ATTR{device/latency_timer}=\"1\""
+    },
+    "can": {
+      "classic": {
+        "interface": "can0",
+        "bitrate": 1000000,
+        "fd": false
+      },
+      "fd": {
+        "interface": "can0",
+        "bitrate": 1000000,
+        "dbitrate": 5000000,
+        "fd": true
+      },
+      "note": "先核对总线终端、收发器、固件和厂商给出的速率。仅在设备已停机且总线可安全重配时启用。"
+    },
+    "usb": {
+      "latencyPath": "/sys/bus/usb-serial/devices/ttyUSB*/latency_timer",
+      "latencyMs": 1,
+      "latencyAdvice": "仅对带 latency_timer 的适配器设置低延迟。用 udevadm info 核对序列号，不要批量改写全部串口。",
+      "bandwidthAdvice": "用 lsusb -t 核对 USB 根集线器，分散多路相机到独立控制器。带宽不足时降低分辨率或帧率，再复核同步。"
+    },
+    "headless": "无显示器时关闭 collection.displayData。需要 Rerun 时仅监听本机地址，按实际端口使用 SSH 本地转发。",
+    "diskWarningGiB": 20
+  },
+  "references": [
+    {
+      "title": "LeRobot",
+      "repo": "huggingface/lerobot",
+      "url": "https://github.com/huggingface/lerobot",
+      "summary": "设备、数据、训练、部署和插件接口"
+    },
+    {
+      "title": "OpenPI",
+      "repo": "Physical-Intelligence/openpi",
+      "url": "https://github.com/Physical-Intelligence/openpi",
+      "summary": "π 系列原生实现、本体映射和远程推理"
+    },
+    {
+      "title": "Real-Time Chunking",
+      "repo": "Physical-Intelligence/real-time-chunking",
+      "url": "https://github.com/Physical-Intelligence/real-time-chunking",
+      "summary": "动作前缀引导与推理延迟补偿"
+    },
+    {
+      "title": "LeLab",
+      "repo": "huggingface/leLab",
+      "url": "https://github.com/huggingface/leLab",
+      "summary": "网页标定、采集和回放工作流"
+    },
+    {
+      "title": "Phosphobot",
+      "repo": "phospho-app/phosphobot",
+      "url": "https://github.com/phospho-app/phosphobot",
+      "summary": "异构设备接入和遥操作"
+    },
+    {
+      "title": "Hibiscus",
+      "repo": "Bigkatoan/Hibiscus",
+      "url": "https://github.com/Bigkatoan/Hibiscus",
+      "summary": "多策略训练任务与资源管理"
+    },
+    {
+      "title": "Robot Data Studio",
+      "repo": "Peter-cuhk/robot-data-studio",
+      "url": "https://github.com/Peter-cuhk/robot-data-studio",
+      "summary": "数据转换、轨迹筛查与清洗"
+    },
+    {
+      "title": "GR00T",
+      "repo": "NVIDIA/Isaac-GR00T",
+      "url": "https://github.com/NVIDIA/Isaac-GR00T",
+      "summary": "本体标签、相机视角和动作切片"
+    },
+    {
+      "title": "X-VLA",
+      "repo": "2toinf/X-VLA",
+      "url": "https://github.com/2toinf/X-VLA",
+      "summary": "软提示与跨构型控制"
+    },
+    {
+      "title": "LeForge",
+      "repo": "cz11001100/LeForge",
+      "url": "https://github.com/cz11001100/LeForge",
+      "summary": "中文操作台、远程训练与失败回收"
+    },
+    {
+      "title": "LeStudio",
+      "repo": "TheMomentLab/LeStudio",
+      "url": "https://github.com/TheMomentLab/LeStudio",
+      "summary": "USB 端口与相机排障"
+    },
+    {
+      "title": "ALOHA Benchmark",
+      "repo": "JYbestow/aloha-vla-manipulation-benchmark",
+      "url": "https://github.com/JYbestow/aloha-vla-manipulation-benchmark",
+      "summary": "多策略同协议对照"
+    },
+    {
+      "title": "Octo",
+      "repo": "octo-models/octo",
+      "url": "https://github.com/octo-models/octo",
+      "summary": "异构数据标准化与采样配比"
+    }
+  ],
+  "workbenchVersion": "3.0.0",
+  "upstreamRef": "9f4476652dc4371618fcbe1607620e2e3b9e46a2",
+  "upstreamVersion": "0.7.2"
+}

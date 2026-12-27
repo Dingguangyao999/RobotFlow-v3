@@ -1,0 +1,131 @@
+{
+  "dataOps": [
+    {
+      "id": "modify_tasks",
+      "cliOp": "modify_tasks",
+      "title": "修订任务标注",
+      "summary": "统一修改指令或按回合改写，保留原任务数据。",
+      "params": [
+        {
+          "key": "modifyTasksText",
+          "label": "任务文本",
+          "type": "string",
+          "cliFlag": "--operation.new_task",
+          "description": "一条非空指令，或按回合编号映射指令的 JSON 对象。"
+        },
+        {
+          "key": "episodeTasks",
+          "label": "分回合指令",
+          "type": "object",
+          "cliFlag": "--operation.episode_tasks",
+          "description": "示例 {\"0\":\"抓起红块\",\"1\":\"抓起蓝块\"}。编号从 0 开始。"
+        }
+      ]
+    },
+    {
+      "id": "delete_episodes",
+      "cliOp": "delete_episodes",
+      "title": "删除坏回合",
+      "summary": "从副本中剔除指定回合，至少保留一个回合。",
+      "params": [
+        {
+          "key": "deleteEpisodes",
+          "label": "回合编号",
+          "type": "indices",
+          "cliFlag": "--operation.episode_indices",
+          "description": "非负整数数组，或以逗号分隔的编号，例如 1,4,7。"
+        }
+      ]
+    },
+    {
+      "id": "split",
+      "cliOp": "split",
+      "title": "划分数据集",
+      "summary": "按完整回合划分训练、验证和可选测试集。",
+      "params": [
+        {
+          "key": "splitRatio",
+          "label": "划分比例",
+          "type": "ratios",
+          "cliFlag": "--operation.splits",
+          "description": "按 train、val、test 顺序填写两或三个正数，合计须为 1，例如 0.9,0.1。"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "cliOp": "merge",
+      "title": "合并数据集",
+      "summary": "将多批同构的示教合并到新库，先核对单位、字段顺序、标定和机位。",
+      "params": [
+        {
+          "key": "mergeRepoIds",
+          "label": "来源库 ID",
+          "type": "list",
+          "cliFlag": "--operation.repo_ids",
+          "description": "至少两个不同的 owner/name，使用已准备好的本地数据。"
+        }
+      ]
+    },
+    {
+      "id": "recompute_stats",
+      "cliOp": "recompute_stats",
+      "title": "补算统计量",
+      "summary": "在新副本中重算统计量，包括分位数。",
+      "params": [
+        {
+          "key": "overwrite",
+          "label": "覆盖原库",
+          "type": "bool",
+          "cliFlag": "--operation.overwrite",
+          "description": "固定为 false。"
+        }
+      ]
+    },
+    {
+      "id": "remove_features",
+      "cliOp": "remove_features",
+      "title": "移除特征",
+      "summary": "从副本剔除未使用的附加特征，保留核心字段。",
+      "params": [
+        {
+          "key": "removeFeatures",
+          "label": "特征名",
+          "type": "list",
+          "cliFlag": "--operation.feature_names",
+          "description": "非空特征名数组，例如 [\"observation.images.aux\"]。"
+        }
+      ]
+    },
+    {
+      "id": "convert_image_to_video",
+      "cliOp": "convert_video",
+      "title": "图像转视频",
+      "summary": "将逐帧图像编码到新的视频数据集。",
+      "params": [
+        {
+          "key": "vcodec",
+          "label": "视频编码器",
+          "type": "string",
+          "cliFlag": "--operation.vcodec",
+          "description": "沿用 ubuntu.vcodec，先检查本机编码器支持。"
+        }
+      ]
+    },
+    {
+      "id": "dataset_viz",
+      "cliOp": "viz",
+      "title": "Rerun 回合可视化",
+      "summary": "只读取本地数据，按回合查看观测与动作。",
+      "params": [
+        {
+          "key": "episode",
+          "label": "回合编号",
+          "type": "int",
+          "cliFlag": "--episode-index",
+          "description": "从 0 开始，须小于实际总回合数。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2793 @@
+{
+  "schema": 2,
+  "version": "0.7.1",
+  "ref": "d490e472a5d1a207cfe0255caaaf74b6d66e4656",
+  "ubuntuPresets": {
+    "defaults": {
+      "distro": "22.04",
+      "lerobotSource": "auto",
+      "canBitrate": 1000000,
+      "canDbitrate": 5000000,
+      "canFd": true,
+      "usbLowLatency": true,
+      "videoBackend": "pyav",
+      "vcodec": "libsvtav1"
+    },
+    "distros": {
+      "22.04": {
+        "packages": [
+          "git",
+          "git-lfs",
+          "build-essential",
+          "pkg-config",
+          "cmake",
+          "ffmpeg",
+          "v4l-utils",
+          "usbutils",
+          "udev",
+          "iproute2",
+          "can-utils",
+          "libgl1",
+          "libglib2.0-0",
+          "libavcodec-dev",
+          "libavformat-dev",
+          "libavutil-dev",
+          "libswscale-dev",
+          "libavdevice-dev",
+          "libavfilter-dev",
+          "libswresample-dev",
+          "libusb-1.0-0-dev"
+        ]
+      },
+      "24.04": {
+        "packages": [
+          "git",
+          "git-lfs",
+          "build-essential",
+          "pkg-config",
+          "cmake",
+          "ffmpeg",
+          "v4l-utils",
+          "usbutils",
+          "udev",
+          "iproute2",
+          "can-utils",
+          "libgl1",
+          "libglib2.0-0t64",
+          "libavcodec-dev",
+          "libavformat-dev",
+          "libavutil-dev",
+          "libswscale-dev",
+          "libavdevice-dev",
+          "libavfilter-dev",
+          "libswresample-dev",
+          "libusb-1.0-0-dev"
+        ]
+      }
+    },
+    "defaultExtras": [
+      "core_scripts",
+      "training"
+    ],
+    "cameraExtras": {
+      "intelrealsense": "intelrealsense"
+    },
+    "groups": [
+      "dialout",
+      "video"
+    ],
+    "udev": {
+      "serial": "SUBSYSTEM==\"tty\", ATTRS{serial}==\"REPLACE_{serial_value}\", GROUP=\"dialout\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "camera": "SUBSYSTEM==\"video4linux\", ATTR{index}==\"0\", ATTRS{serial}==\"REPLACE_{serial_value}\", GROUP=\"video\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "cameraByPath": "# 若相机无唯一 ATTRS{serial}，可按固定 USB 物理口绑定：SUBSYSTEM==\"video4linux\", ATTR{index}==\"0\", KERNELS==\"REPLACE_USB_BUS_PATH\", GROUP=\"video\", MODE=\"0660\", SYMLINK+=\"robotflow/{alias}\"",
+      "latency": "ACTION==\"add\", SUBSYSTEM==\"tty\", KERNEL==\"ttyUSB[0-9]*\", ATTRS{serial}==\"REPLACE_{serial_value}\", TEST==\"device/latency_timer\", ATTR{device/latency_timer}=\"1\""
+    },
+    "can": {
+      "classic": {
+        "interface": "can0",
+        "bitrate": 1000000,
+        "fd": false
+      },
+      "fd": {
+        "interface": "can0",
+        "bitrate": 1000000,
+        "dbitrate": 5000000,
+        "fd": true
+      },
+      "note": "先核对总线终端、收发器、固件和厂商给出的速率。仅在设备已停机且总线可安全重配时启用。"
+    },
+    "usb": {
+      "latencyPath": "/sys/bus/usb-serial/devices/ttyUSB*/latency_timer",
+      "latencyMs": 1,
+      "latencyAdvice": "仅对带 latency_timer 的适配器设置低延迟。用 udevadm info 核对序列号，不要批量改写全部串口。",
+      "bandwidthAdvice": "用 lsusb -t 核对 USB 根集线器，分散多路相机到独立控制器。带宽不足时降低分辨率或帧率，再复核同步。"
+    },
+    "headless": "无显示器时关闭 collection.displayData。需要 Rerun 时仅监听本机地址，按实际端口使用 SSH 本地转发。",
+    "diskWarningGiB": 20
+  },
+  "references": [
+    {
+      "title": "LeRobot",
+      "repo": "huggingface/lerobot",
+      "url": "https://github.com/huggingface/lerobot",
+      "summary": "设备、数据、训练、部署和插件接口"
+    },
+    {
+      "title": "OpenPI",
+      "repo": "Physical-Intelligence/openpi",
+      "url": "https://github.com/Physical-Intelligence/openpi",
+      "summary": "π 系列原生实现、本体映射和远程推理"
+    },
+    {
+      "title": "Real-Time Chunking",
+      "repo": "Physical-Intelligence/real-time-chunking",
+      "url": "https://github.com/Physical-Intelligence/real-time-chunking",
+      "summary": "动作前缀引导与推理延迟补偿"
+    },
+    {
+      "title": "LeLab",
+      "repo": "huggingface/leLab",
+      "url": "https://github.com/huggingface/leLab",
+      "summary": "网页标定、采集和回放工作流"
+    },
+    {
+      "title": "Phosphobot",
+      "repo": "phospho-app/phosphobot",
+      "url": "https://github.com/phospho-app/phosphobot",
+      "summary": "异构设备接入和遥操作"
+    },
+    {
+      "title": "Hibiscus",
+      "repo": "Bigkatoan/Hibiscus",
+      "url": "https://github.com/Bigkatoan/Hibiscus",
+      "summary": "多策略训练任务与资源管理"
+    },
+    {
+      "title": "Robot Data Studio",
+      "repo": "Peter-cuhk/robot-data-studio",
+      "url": "https://github.com/Peter-cuhk/robot-data-studio",
+      "summary": "数据转换、轨迹筛查与清洗"
+    },
+    {
+      "title": "GR00T",
+      "repo": "NVIDIA/Isaac-GR00T",
+      "url": "https://github.com/NVIDIA/Isaac-GR00T",
+      "summary": "本体标签、相机视角和动作切片"
+    },
+    {
+      "title": "X-VLA",
+      "repo": "2toinf/X-VLA",
+      "url": "https://github.com/2toinf/X-VLA",
+      "summary": "软提示与跨构型控制"
+    },
+    {
+      "title": "LeForge",
+      "repo": "cz11001100/LeForge",
+      "url": "https://github.com/cz11001100/LeForge",
+      "summary": "中文操作台、远程训练与失败回收"
+    },
+    {
+      "title": "LeStudio",
+      "repo": "TheMomentLab/LeStudio",
+      "url": "https://github.com/TheMomentLab/LeStudio",
+      "summary": "USB 端口与相机排障"
+    },
+    {
+      "title": "ALOHA Benchmark",
+      "repo": "JYbestow/aloha-vla-manipulation-benchmark",
+      "url": "https://github.com/JYbestow/aloha-vla-manipulation-benchmark",
+      "summary": "多策略同协议对照"
+    },
+    {
+      "title": "Octo",
+      "repo": "octo-models/octo",
+      "url": "https://github.com/octo-models/octo",
+      "summary": "异构数据标准化与采样配比"
+    }
+  ],
+  "workbenchVersion": "3.0.0",
+  "upstreamRef": "9f4476652dc4371618fcbe1607620e2e3b9e46a2",
+  "upstreamVersion": "0.7.2",
+  "hardware": [
+    {
+      "key": "so101",
+      "title": "SO-101",
+      "desc": "单臂 · Feetech · 6 维",
+      "category": "单臂",
+      "robot": "so101_follower",
+      "teacher": "so101_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "分开标定主从臂，确认角度模式、零点、夹爪方向和限位。切换 SO 型号后重新核对标定。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "robotAliases": [
+        "so_follower"
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "hold_position_on_connect",
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "deg",
+        "shoulder_lift.pos": "deg",
+        "elbow_flex.pos": "deg",
+        "wrist_flex.pos": "deg",
+        "wrist_roll.pos": "deg",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "so100",
+      "title": "SO-100",
+      "desc": "单臂 · Feetech · 6 维",
+      "category": "单臂",
+      "robot": "so100_follower",
+      "teacher": "so100_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "分开标定主从臂，确认角度模式、零点、夹爪方向和限位。切换 SO 型号后重新核对标定。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "robotAliases": [
+        "so_follower"
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "hold_position_on_connect",
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "deg",
+        "shoulder_lift.pos": "deg",
+        "elbow_flex.pos": "deg",
+        "wrist_flex.pos": "deg",
+        "wrist_roll.pos": "deg",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "bi_so",
+      "title": "双臂 SO",
+      "desc": "左右协同 · Feetech · 12 维",
+      "category": "双臂",
+      "robot": "bi_so_follower",
+      "teacher": "bi_so_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "left_shoulder_pan.pos",
+        "left_shoulder_lift.pos",
+        "left_elbow_flex.pos",
+        "left_wrist_flex.pos",
+        "left_wrist_roll.pos",
+        "left_gripper.pos",
+        "right_shoulder_pan.pos",
+        "right_shoulder_lift.pos",
+        "right_elbow_flex.pos",
+        "right_wrist_flex.pos",
+        "right_wrist_roll.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_shoulder_pan.pos",
+        "left_shoulder_lift.pos",
+        "left_elbow_flex.pos",
+        "left_wrist_flex.pos",
+        "left_wrist_roll.pos",
+        "left_gripper.pos",
+        "right_shoulder_pan.pos",
+        "right_shoulder_lift.pos",
+        "right_elbow_flex.pos",
+        "right_wrist_flex.pos",
+        "right_wrist_roll.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [
+        "left_arm_config.port",
+        "right_arm_config.port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0",
+        "/dev/ttyACM2"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1",
+        "/dev/ttyACM3"
+      ],
+      "defaultPortsWindows": [
+        "COM3",
+        "COM5"
+      ],
+      "defaultLeadersWindows": [
+        "COM4",
+        "COM6"
+      ],
+      "role": "双臂",
+      "safetyNotes": "四个端口逐一绑定，先分别标定两侧，再确认左右顺序、同步和防碰撞区域；当前 LeRobot 0.7.1 的 BiSOFollower 未向子臂透传 hold_position_on_connect，已禁用该项以防误导。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "safetyArmPrefixes": [
+        "left_arm_config",
+        "right_arm_config"
+      ],
+      "units": {
+        "left_shoulder_pan.pos": "deg",
+        "left_shoulder_lift.pos": "deg",
+        "left_elbow_flex.pos": "deg",
+        "left_wrist_flex.pos": "deg",
+        "left_wrist_roll.pos": "deg",
+        "left_gripper.pos": "normalized_0_100",
+        "right_shoulder_pan.pos": "deg",
+        "right_shoulder_lift.pos": "deg",
+        "right_elbow_flex.pos": "deg",
+        "right_wrist_flex.pos": "deg",
+        "right_wrist_roll.pos": "deg",
+        "right_gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "openarm",
+      "title": "OpenArm",
+      "desc": "7 轴 + 夹爪 · CAN FD · 8 维",
+      "category": "单臂",
+      "robot": "openarm_follower",
+      "teacher": "openarm_leader",
+      "driver": "openarms",
+      "bus": "can",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_deg",
+      "state": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "joint_7.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "joint_7.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "can0"
+      ],
+      "defaultLeadersUbuntu": [
+        "can1"
+      ],
+      "defaultPortsWindows": [
+        "can0"
+      ],
+      "defaultLeadersWindows": [
+        "can1"
+      ],
+      "role": "单臂 · SocketCAN",
+      "safetyNotes": "Linux SocketCAN 示例。断电核对终端电阻、电源、主从总线和 CAN FD 仲裁与数据速率。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "canPreset": "fd",
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ]
+    },
+    {
+      "key": "koch",
+      "title": "Koch v1.1",
+      "desc": "单臂 · Dynamixel · 6 维",
+      "category": "单臂",
+      "robot": "koch_follower",
+      "teacher": "koch_leader",
+      "driver": "dynamixel",
+      "bus": "serial",
+      "unit": "normalized_-100_100",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "核对舵机 ID 和归一化区间，不能直接复用同维度 SO 的角度命令。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "normalized_-100_100",
+        "shoulder_lift.pos": "normalized_-100_100",
+        "elbow_flex.pos": "normalized_-100_100",
+        "wrist_flex.pos": "normalized_-100_100",
+        "wrist_roll.pos": "normalized_-100_100",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "piper",
+      "title": "AgileX PiPER",
+      "desc": "6 轴 + 夹爪 · SocketCAN · 7 维",
+      "category": "单臂",
+      "robot": "piper_follower",
+      "teacher": "piper_leader",
+      "driver": "",
+      "bus": "can",
+      "unit": "rad_mm",
+      "space": "joint_position",
+      "tool": "gripper_width_mm",
+      "state": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "can0"
+      ],
+      "defaultLeadersUbuntu": [
+        "can1"
+      ],
+      "defaultPortsWindows": [
+        "can0"
+      ],
+      "defaultLeadersWindows": [
+        "can1"
+      ],
+      "role": "单臂 · 驱动插件",
+      "safetyNotes": "需另装并注册 PiPER 驱动插件。按固件核对 CAN 速率、关节单位和夹爪行程，默认使用经典 CAN。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "canPreset": "classic",
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    },
+    {
+      "key": "aloha",
+      "title": "ALOHA",
+      "desc": "双臂 · Dynamixel · 14 维",
+      "category": "双臂",
+      "robot": "aloha_follower",
+      "teacher": "aloha_leader",
+      "driver": "dynamixel",
+      "bus": "serial",
+      "unit": "rad",
+      "space": "joint_position",
+      "tool": "gripper_position",
+      "state": [
+        "left_waist.pos",
+        "left_shoulder.pos",
+        "left_elbow.pos",
+        "left_forearm_roll.pos",
+        "left_wrist_angle.pos",
+        "left_wrist_rotate.pos",
+        "left_gripper.pos",
+        "right_waist.pos",
+        "right_shoulder.pos",
+        "right_elbow.pos",
+        "right_forearm_roll.pos",
+        "right_wrist_angle.pos",
+        "right_wrist_rotate.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_waist.pos",
+        "left_shoulder.pos",
+        "left_elbow.pos",
+        "left_forearm_roll.pos",
+        "left_wrist_angle.pos",
+        "left_wrist_rotate.pos",
+        "left_gripper.pos",
+        "right_waist.pos",
+        "right_shoulder.pos",
+        "right_elbow.pos",
+        "right_forearm_roll.pos",
+        "right_wrist_angle.pos",
+        "right_wrist_rotate.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [
+        "left_arm_config.port",
+        "right_arm_config.port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0",
+        "/dev/ttyACM2"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1",
+        "/dev/ttyACM3"
+      ],
+      "defaultPortsWindows": [
+        "COM3",
+        "COM5"
+      ],
+      "defaultLeadersWindows": [
+        "COM4",
+        "COM6"
+      ],
+      "role": "双臂",
+      "safetyNotes": "按所装 ALOHA 适配器核对主从臂端口、关节方向和夹爪映射。验证同步、双臂互锁及相机命名。",
+      "cameraDefaults": [
+        {
+          "key": "top",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    },
+    {
+      "key": "lekiwi",
+      "title": "LeKiwi",
+      "desc": "移动底座 + 单臂 · 9 维",
+      "category": "移动操作",
+      "robot": "lekiwi",
+      "teacher": "so101_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg_m_s_deg_s",
+      "space": "joint_position_base_velocity",
+      "tool": "gripper_0_100",
+      "state": [
+        "arm_shoulder_pan.pos",
+        "arm_shoulder_lift.pos",
+        "arm_elbow_flex.pos",
+        "arm_wrist_flex.pos",
+        "arm_wrist_roll.pos",
+        "arm_gripper.pos",
+        "x.vel",
+        "y.vel",
+        "theta.vel"
+      ],
+      "action": [
+        "arm_shoulder_pan.pos",
+        "arm_shoulder_lift.pos",
+        "arm_elbow_flex.pos",
+        "arm_wrist_flex.pos",
+        "arm_wrist_roll.pos",
+        "arm_gripper.pos",
+        "x.vel",
+        "y.vel",
+        "theta.vel"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "移动操作",
+      "safetyNotes": "底盘速度与关节位置分别限幅。确认本地驱动与底盘遥控输入，机械臂主臂不能代替底盘遥控器。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "upstream",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "arm_shoulder_pan.pos": "deg",
+        "arm_shoulder_lift.pos": "deg",
+        "arm_elbow_flex.pos": "deg",
+        "arm_wrist_flex.pos": "deg",
+        "arm_wrist_roll.pos": "deg",
+        "arm_gripper.pos": "normalized_0_100",
+        "x.vel": "m/s",
+        "y.vel": "m/s",
+        "theta.vel": "deg/s"
+      }
+    },
+    {
+      "key": "humanoid_dual",
+      "title": "通用双臂 / 人形",
+      "desc": "ROS 2 或厂商 SDK · 双臂插件模板",
+      "category": "工业与人形",
+      "robot": "humanoid_dual",
+      "teacher": "humanoid_teleop",
+      "driver": "",
+      "bus": "ros2",
+      "unit": "rad",
+      "space": "joint_position",
+      "tool": "gripper_position",
+      "state": [
+        "left_joint_1.pos",
+        "left_joint_2.pos",
+        "left_joint_3.pos",
+        "left_joint_4.pos",
+        "left_joint_5.pos",
+        "left_joint_6.pos",
+        "left_joint_7.pos",
+        "left_gripper.pos",
+        "right_joint_1.pos",
+        "right_joint_2.pos",
+        "right_joint_3.pos",
+        "right_joint_4.pos",
+        "right_joint_5.pos",
+        "right_joint_6.pos",
+        "right_joint_7.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_joint_1.pos",
+        "left_joint_2.pos",
+        "left_joint_3.pos",
+        "left_joint_4.pos",
+        "left_joint_5.pos",
+        "left_joint_6.pos",
+        "left_joint_7.pos",
+        "left_gripper.pos",
+        "right_joint_1.pos",
+        "right_joint_2.pos",
+        "right_joint_3.pos",
+        "right_joint_4.pos",
+        "right_joint_5.pos",
+        "right_joint_6.pos",
+        "right_joint_7.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [],
+      "defaultPortsUbuntu": [],
+      "defaultLeadersUbuntu": [],
+      "defaultPortsWindows": [],
+      "defaultLeadersWindows": [],
+      "role": "工业与人形",
+      "safetyNotes": "示例只描述上肢。按 SDK 替换关节顺序、单位、通信参数及遥操插件。平衡、限速、急停交由本机控制器。",
+      "cameraDefaults": [
+        {
+          "key": "head",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "requiresPlugin": true,
+      "supportLevel": "external",
+      "hint": "仅为双臂插件模板。须按实物的 SDK、关节顺序、控制模式及标定文件另建档案，不可套用同名 G1 的其他驱动。"
+    },
+    {
+      "key": "custom",
+      "title": "第三方设备",
+      "desc": "空白 LeRobot 插件模板",
+      "category": "自定义",
+      "robot": "",
+      "teacher": "",
+      "driver": "",
+      "bus": "custom",
+      "unit": "",
+      "space": "",
+      "tool": "",
+      "state": [],
+      "action": [],
+      "portKeys": [],
+      "defaultPortsUbuntu": [],
+      "defaultLeadersUbuntu": [],
+      "defaultPortsWindows": [],
+      "defaultLeadersWindows": [],
+      "role": "自定义",
+      "safetyNotes": "填写已注册的插件、动作语义、标定约定和传感器，核对急停与本地保护后使用。",
+      "cameraDefaults": [],
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    }
+  ],
+  "policies": [
+    {
+      "id": "act",
+      "title": "ACT",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "动作分块 Transformer，适合单任务视觉基线。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": true,
+      "supportsDdim": false,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 1e-05,
+      "defaultChunkSize": 100,
+      "defaultActionSteps": 100,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作 L1 + CVAE KL 散度，kl_weight 调节 KL 项。",
+      "vramHintGb": 6,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "photometric_aug",
+        "temporal_ensembling"
+      ],
+      "paramsSchema": [
+        {
+          "key": "kl_weight",
+          "label": "KL 权重",
+          "type": "float",
+          "default": 10,
+          "min": 0,
+          "max": 100000,
+          "options": []
+        },
+        {
+          "key": "use_vae",
+          "label": "启用变分编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "latent_dim",
+          "label": "潜变量维度",
+          "type": "int",
+          "default": 32,
+          "min": 1,
+          "max": 4096,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.0001,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "cpu"
+    },
+    {
+      "id": "diffusion",
+      "title": "Diffusion Policy",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "条件扩散去噪，预测窗口使用 horizon。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "diffusion",
+      "stats": [
+        "min",
+        "max"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": true,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 16,
+      "defaultActionSteps": 8,
+      "defaultOptimizer": "adam",
+      "defaultScheduler": "",
+      "chunkSizeKey": "horizon",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "条件去噪 MSE，推理采样次数与训练扩散步数分开设置。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "ddim_fast",
+        "ddim_rollout",
+        "photometric_aug"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_train_timesteps",
+          "label": "训练扩散时间步数",
+          "type": "int",
+          "default": 100,
+          "min": 1,
+          "max": 10000,
+          "options": []
+        },
+        {
+          "key": "n_obs_steps",
+          "label": "观察历史长度",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 128,
+          "options": []
+        },
+        {
+          "key": "crop_ratio",
+          "label": "裁切比例（1.0=不裁切）",
+          "type": "float",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 1.0,
+          "options": []
+        },
+        {
+          "key": "do_mask_loss_for_padding",
+          "label": "屏蔽回合末尾填充损失",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "use_separate_rgb_encoder_per_camera",
+          "label": "多相机独立视觉编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-06,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "cpu"
+    },
+    {
+      "id": "vqbet",
+      "title": "VQ-BeT",
+      "family": "imitation",
+      "kind": "模仿学习",
+      "hint": "动作块由 action_chunk_size 控制，预测 token 数单独配置。当前 LeRobot 没有 vqbet 这个 extra。",
+      "backend": "lerobot",
+      "base": "",
+      "extra": "",
+      "stats": [
+        "min",
+        "max"
+      ],
+      "language": false,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 8,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 5,
+      "defaultActionSteps": null,
+      "defaultOptimizer": "adam",
+      "defaultScheduler": "",
+      "chunkSizeKey": "action_chunk_size",
+      "actionStepsKey": null,
+      "lossHint": "离散动作码分类与连续偏移回归。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "image_aug"
+      ],
+      "paramsSchema": [
+        {
+          "key": "n_obs_steps",
+          "label": "观察历史长度",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 128,
+          "options": []
+        },
+        {
+          "key": "n_action_pred_token",
+          "label": "预测动作 token 数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 128,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-06,
+      "defaultClip": 10,
+      "policyClip": false,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi0",
+      "title": "π0",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "语言条件下的连续动作，核对基础权重和视角。",
+      "backend": "lerobot",
+      "base": "lerobot/pi0_base",
+      "extra": "pi",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "流匹配速度场回归。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "rtc_guided",
+        "peft_lora",
+        "train_perf_pack"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_inference_steps",
+          "label": "流匹配采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi05",
+      "title": "π0.5",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "按分位数归一化，检查任务文本与 q01/q99。",
+      "backend": "lerobot",
+      "base": "lerobot/pi05_base",
+      "extra": "pi",
+      "stats": [
+        "q01",
+        "q99"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "流匹配速度场回归，归一化统计与数据表示需一致。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "pi05_freeze_vision",
+        "photometric_aug",
+        "rtc_trained",
+        "train_perf_pack",
+        "pi05_rollout_fast"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_inference_steps",
+          "label": "流匹配采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        },
+        {
+          "key": "empty_cameras",
+          "label": "空相机补位槽数（多视角对齐）",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 4,
+          "options": []
+        },
+        {
+          "key": "scheduler_warmup_steps",
+          "label": "余弦预热步数",
+          "type": "int",
+          "default": 1000,
+          "min": 0,
+          "max": 100000,
+          "options": []
+        },
+        {
+          "key": "scheduler_decay_steps",
+          "label": "余弦衰减总步数",
+          "type": "int",
+          "default": 30000,
+          "min": 1,
+          "max": 10000000,
+          "options": []
+        },
+        {
+          "key": "scheduler_decay_lr",
+          "label": "余弦终点学习率",
+          "type": "float",
+          "default": 2.5e-06,
+          "min": 0,
+          "max": 1,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "pi0_fast",
+      "title": "π0-FAST",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "离散动作分词器需单独审核其实现和依赖版本。",
+      "backend": "lerobot",
+      "base": "lerobot/pi0fast-base",
+      "extra": "pi",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": false,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 2.5e-05,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "自回归动作 token 交叉熵。",
+      "vramHintGb": 24,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "peft_lora",
+        "train_perf_pack"
+      ],
+      "paramsSchema": [
+        {
+          "key": "tokenizer_max_length",
+          "label": "输入序列上限",
+          "type": "int",
+          "default": 256,
+          "min": 1,
+          "max": 8192,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0.01,
+      "defaultClip": 1,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "smolvla",
+      "title": "SmolVLA",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "轻量语言条件对照，按本体微调。",
+      "backend": "lerobot",
+      "base": "lerobot/smolvla_base",
+      "extra": "smolvla",
+      "stats": [
+        "mean",
+        "std"
+      ],
+      "language": true,
+      "maxDim": 32,
+      "supportsRtc": true,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 4,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 50,
+      "defaultActionSteps": 50,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作专家的流匹配损失。",
+      "vramHintGb": 8,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "rtc_guided",
+        "peft_lora"
+      ],
+      "paramsSchema": [
+        {
+          "key": "freeze_vision_encoder",
+          "label": "冻结视觉编码器",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "train_expert_only",
+          "label": "仅训练动作专家",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "num_steps",
+          "label": "采样步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-10,
+      "defaultClip": 10,
+      "policyClip": true,
+      "configLevel": "config"
+    },
+    {
+      "id": "groot",
+      "title": "GR00T N1.7",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "N1.7 专用配置。需按权重核对 embodiment、归一化和动作窗口，不能直接加载 N1.5。",
+      "backend": "lerobot",
+      "base": "nvidia/GR00T-N1.7-3B",
+      "extra": "groot",
+      "stats": [],
+      "language": true,
+      "maxDim": 132,
+      "supportsRtc": false,
+      "supportsPeft": false,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 40,
+      "defaultActionSteps": 40,
+      "defaultOptimizer": "adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "动作头流匹配损失，检查分段动作与归一化。",
+      "vramHintGb": 24,
+      "expectedCameras": [
+        "front",
+        "wrist"
+      ],
+      "recommendedOpts": [],
+      "paramsSchema": [
+        {
+          "key": "tune_llm",
+          "label": "微调语言骨干",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "tune_visual",
+          "label": "微调视觉骨干",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": []
+        },
+        {
+          "key": "tune_projector",
+          "label": "微调投影层",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 1e-05,
+      "defaultClip": 1,
+      "policyClip": false,
+      "configLevel": "config"
+    },
+    {
+      "id": "xvla",
+      "title": "X-VLA",
+      "family": "vla",
+      "kind": "视觉语言动作",
+      "hint": "动作模式需匹配本体。域特征使用 domain_feature_key，不能用数值 domain_id 代替。",
+      "backend": "lerobot",
+      "base": "lerobot/xvla-base",
+      "extra": "xvla",
+      "stats": [],
+      "language": true,
+      "maxDim": null,
+      "supportsRtc": false,
+      "supportsPeft": true,
+      "supportsTemporalEnsemble": false,
+      "supportsDdim": false,
+      "defaultBatch": 2,
+      "defaultSteps": 20000,
+      "defaultLr": 0.0001,
+      "defaultChunkSize": 32,
+      "defaultActionSteps": 32,
+      "defaultOptimizer": "xvla-adamw",
+      "defaultScheduler": "",
+      "chunkSizeKey": "chunk_size",
+      "actionStepsKey": "n_action_steps",
+      "lossHint": "软提示条件下的流匹配动作回归。",
+      "vramHintGb": 16,
+      "expectedCameras": [],
+      "recommendedOpts": [
+        "peft_lora"
+      ],
+      "paramsSchema": [
+        {
+          "key": "num_denoising_steps",
+          "label": "去噪步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1000,
+          "options": []
+        }
+      ],
+      "defaultWeightDecay": 0,
+      "defaultClip": 10,
+      "policyClip": true,
+      "configLevel": "config",
+      "maxStateDim": 32,
+      "maxActionDim": 20
+    }
+  ],
+  "optimizations": [
+    {
+      "id": "rtc_guided",
+      "title": "RTC · 推理引导",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "smolvla"
+      ],
+      "conflictsWith": [
+        "rtc_trained",
+        "remote_server"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "推理时对齐正在执行的动作前缀，限定每次实际执行的步数。",
+      "params": [
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "rtc",
+          "min": null,
+          "max": null,
+          "options": [
+            "rtc"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "mode",
+          "label": "固定配置",
+          "type": "string",
+          "default": "guided",
+          "min": null,
+          "max": null,
+          "options": [
+            "guided"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.mode",
+          "fixed": true
+        },
+        {
+          "key": "execution_horizon",
+          "label": "前缀容量（步）",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.execution_horizon"
+        },
+        {
+          "key": "max_guidance_weight",
+          "label": "最大引导权重",
+          "type": "float",
+          "default": 10,
+          "min": 0,
+          "max": 1000,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.max_guidance_weight"
+        },
+        {
+          "key": "prefix_attention_schedule",
+          "label": "前缀注意力调度",
+          "type": "select",
+          "default": "EXP",
+          "min": null,
+          "max": null,
+          "options": [
+            "EXP",
+            "LINEAR",
+            "ONES",
+            "ZEROS"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.prefix_attention_schedule"
+        },
+        {
+          "key": "queue_threshold",
+          "label": "异步队列补块阈值（步）",
+          "type": "int",
+          "default": 25,
+          "min": 1,
+          "max": 512,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.queue_threshold"
+        }
+      ],
+      "constraints": {
+        "lteChunkSize": [
+          "execution_horizon"
+        ]
+      }
+    },
+    {
+      "id": "rtc_trained",
+      "title": "T-RTC · 训练与推理",
+      "category": "inference_realtime",
+      "stage": "both",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "rtc_guided",
+        "remote_server"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "π0.5 原生训练期前缀条件化。训练延迟 D、前缀容量 H、动作块 C 与队列阈值 Q 需满足 D ≤ H ≤ C − D 且 D ≤ Q（支持无梯度加速推理）。",
+      "params": [
+        {
+          "key": "rtc_training_max_delay",
+          "label": "最大训练延迟步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.rtc_training_max_delay"
+        },
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "rtc",
+          "min": null,
+          "max": null,
+          "options": [
+            "rtc"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "mode",
+          "label": "固定配置",
+          "type": "string",
+          "default": "trained",
+          "min": null,
+          "max": null,
+          "options": [
+            "trained"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.mode",
+          "fixed": true
+        },
+        {
+          "key": "execution_horizon",
+          "label": "前缀容量（步）",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.execution_horizon"
+        },
+        {
+          "key": "prefix_attention_schedule",
+          "label": "前缀注意力调度",
+          "type": "select",
+          "default": "EXP",
+          "min": null,
+          "max": null,
+          "options": [
+            "EXP",
+            "LINEAR",
+            "ONES",
+            "ZEROS"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.prefix_attention_schedule"
+        },
+        {
+          "key": "queue_threshold",
+          "label": "异步队列补块阈值（步）",
+          "type": "int",
+          "default": 25,
+          "min": 1,
+          "max": 512,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.queue_threshold"
+        }
+      ],
+      "constraints": {
+        "lteChunkSize": [
+          "execution_horizon"
+        ],
+        "ltChunkSize": [
+          "rtc_training_max_delay"
+        ]
+      }
+    },
+    {
+      "id": "peft_lora",
+      "title": "PEFT · LoRA",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "pi0_fast",
+        "smolvla",
+        "xvla"
+      ],
+      "conflictsWith": [
+        "pi05_expert_only"
+      ],
+      "extraDeps": [
+        "peft"
+      ],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结基础参数，学习低秩适配器。核对部署环境的基础模型和适配器依赖。",
+      "params": [
+        {
+          "key": "method_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "LORA",
+          "min": null,
+          "max": null,
+          "options": [
+            "LORA"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--peft.method_type",
+          "fixed": true
+        },
+        {
+          "key": "r",
+          "label": "低秩维度",
+          "type": "int",
+          "default": 16,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--peft.r"
+        },
+        {
+          "key": "lora_alpha",
+          "label": "LoRA 缩放系数",
+          "type": "int",
+          "default": 32,
+          "min": 1,
+          "max": 65536,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--peft.lora_alpha"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "temporal_ensembling",
+      "title": "ACT · 时序集成",
+      "category": "action_smoothing",
+      "stage": "train",
+      "applicablePolicies": [
+        "act"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "每步重新预测并聚合重叠动作块，执行步数必须为 1。",
+      "params": [
+        {
+          "key": "temporal_ensemble_coeff",
+          "label": "时序权重系数",
+          "type": "float",
+          "default": 0.01,
+          "min": 0,
+          "max": 1,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.temporal_ensemble_coeff"
+        }
+      ],
+      "constraints": {
+        "forceActionStepsOne": true
+      }
+    },
+    {
+      "id": "ddim_fast",
+      "title": "Diffusion · DDIM",
+      "category": "inference_realtime",
+      "stage": "train",
+      "applicablePolicies": [
+        "diffusion"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在策略配置中保存 DDIM 调度器和采样步数。",
+      "params": [
+        {
+          "key": "noise_scheduler_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "DDIM",
+          "min": null,
+          "max": null,
+          "options": [
+            "DDIM"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--policy.noise_scheduler_type",
+          "fixed": true
+        },
+        {
+          "key": "num_inference_steps",
+          "label": "推理去噪步数",
+          "type": "int",
+          "default": 16,
+          "min": 1,
+          "max": 1000,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.num_inference_steps"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "train_perf_pack",
+      "title": "BF16 / 梯度检查点 / 编译",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "pi0_fast"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "按硬件支持选择精度，按显存预算开启梯度检查点，编译开关默认关闭。",
+      "params": [
+        {
+          "key": "dtype",
+          "label": "策略精度",
+          "type": "select",
+          "default": "bfloat16",
+          "min": null,
+          "max": null,
+          "options": [
+            "bfloat16",
+            "float32"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--policy.dtype"
+        },
+        {
+          "key": "gradient_checkpointing",
+          "label": "梯度检查点",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.gradient_checkpointing"
+        },
+        {
+          "key": "compile_model",
+          "label": "编译模型",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.compile_model"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "image_aug",
+      "title": "在线图像增强（上游默认）",
+      "category": "data_robustness",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "photometric_aug"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "使用 LeRobot 默认增强列表（含 RandomAffine 空间平移/旋转）。精确抓取任务推荐改用「保真光度增强」以保持像素-关节坐标对应。",
+      "params": [
+        {
+          "key": "enable",
+          "label": "启用增强",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.enable",
+          "fixed": true
+        },
+        {
+          "key": "max_num_transforms",
+          "label": "每次最多变换数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 32,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.max_num_transforms"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "remote_server",
+      "title": "远程策略服务",
+      "category": "deployment_arch",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "rtc_guided",
+        "rtc_trained"
+      ],
+      "extraDeps": [
+        "remote"
+      ],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "显式匹配本体与动作语义、服务端模型标识。运行时需核对服务端报告的实际 artifact 标识。",
+      "params": [
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "remote",
+          "min": null,
+          "max": null,
+          "options": [
+            "remote"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "endpoint",
+          "label": "服务地址 host:port 或 tcp://host:port",
+          "type": "string",
+          "default": "tcp/127.0.0.1:7447",
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.endpoint",
+          "format": "endpoint"
+        },
+        {
+          "key": "deployment",
+          "label": "部署名",
+          "type": "string",
+          "default": "robotflow",
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.deployment",
+          "format": "identifier"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "rollout_dagger",
+      "title": "DAgger / 回合录制",
+      "category": "deployment_arch",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "DAgger 用遥操接管纠偏，episodic 按回合记录。每次部署写入单独的评测数据集。",
+      "params": [
+        {
+          "key": "strategy",
+          "label": "评测录制模式",
+          "type": "select",
+          "default": "dagger",
+          "min": null,
+          "max": null,
+          "options": [
+            "dagger",
+            "episodic"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--strategy.type",
+          "aliases": [
+            "strategy_type",
+            "type",
+            "mode"
+          ]
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_freeze_vision",
+      "title": "π0.5 · 冻结视觉塔",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "pi05_expert_only"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结 SigLIP 视觉编码器，微调语言骨干与动作专家（3.73B/4.14B）。防止小样本过拟合固定背景纹理，同时大幅降低显存以便放大 Batch。",
+      "params": [
+        {
+          "key": "freeze_vision_encoder",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.freeze_vision_encoder",
+          "fixed": true
+        },
+        {
+          "key": "train_expert_only",
+          "label": "固定配置",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.train_expert_only",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_expert_only",
+      "title": "π0.5 · 仅训 Action Expert",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "pi05_freeze_vision",
+        "peft_lora"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结整个 PaliGemma VLM 骨干，仅微调 300M 动作专家与投影层。显存占用最低、收敛快且不易遗忘预训练多语言语义，适合小样本与新本体快速验证。",
+      "params": [
+        {
+          "key": "train_expert_only",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.train_expert_only",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_relative_actions",
+      "title": "π0.5 · 相对动作表示",
+      "category": "policy_representation",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "将关节目标转为相对当前状态的增量动作（默认排除夹爪保持绝对值），增强跨初始位姿与多本体迁移泛化。启用后写入训练签名，不可与绝对动作检查点混用。",
+      "params": [
+        {
+          "key": "use_relative_actions",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_relative_actions",
+          "fixed": true
+        },
+        {
+          "key": "relative_exclude_joints",
+          "label": "保持绝对值的关节名（JSON 数组，如 [\"gripper\"]）",
+          "type": "list_str",
+          "default": [
+            "gripper"
+          ],
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.relative_exclude_joints"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_mem_memory",
+      "title": "π0.5 · MEM 短时程记忆",
+      "category": "policy_representation",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "启用 MEM 历史观测记忆（视觉/本体独立开关，arXiv:2603.03596），解决遮挡与多阶段长程状态记忆。memory_stride 按采集帧率缩放（30fps 约 30 对应 1 秒）。",
+      "params": [
+        {
+          "key": "use_visual_memory",
+          "label": "启用视觉记忆 (use_visual_memory)",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_visual_memory"
+        },
+        {
+          "key": "use_proprioceptive_memory",
+          "label": "启用本体状态记忆 (use_proprioceptive_memory)",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_proprioceptive_memory"
+        },
+        {
+          "key": "memory_frames",
+          "label": "历史帧数 (memory_frames)",
+          "type": "int",
+          "default": 6,
+          "min": 2,
+          "max": 16,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.memory_frames"
+        },
+        {
+          "key": "memory_stride",
+          "label": "采样步距帧数 (memory_stride)",
+          "type": "int",
+          "default": 30,
+          "min": 1,
+          "max": 300,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.memory_stride"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_rollout_fast",
+      "title": "π0.5 / π0 · 推理快采样与 2× 插值",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "pi0",
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "推理期独立设置流匹配去噪步数（实测 5 步兼顾速度与精度）并启用控制指令插值（如 30Hz → 60Hz），降低实机抖动与推块延迟。",
+      "params": [
+        {
+          "key": "num_inference_steps",
+          "label": "推理去噪步数",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 100,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--policy.num_inference_steps"
+        },
+        {
+          "key": "interpolation_multiplier",
+          "label": "下发频率插值倍数",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 8,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--interpolation_multiplier"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "photometric_aug",
+      "title": "保真光度增强（无空间平移）",
+      "category": "data_robustness",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "image_aug"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "仅施加 5 项光度扰动（亮度/对比度/饱和度/色相/锐度），显式剔除 RandomAffine，提升光照泛化同时严守像素到抓取坐标的几何一致。",
+      "params": [
+        {
+          "key": "enable",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.enable",
+          "fixed": true
+        },
+        {
+          "key": "backend",
+          "label": "固定配置",
+          "type": "string",
+          "default": "dataloader",
+          "min": null,
+          "max": null,
+          "options": [
+            "dataloader"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.backend",
+          "fixed": true
+        },
+        {
+          "key": "random_order",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.random_order",
+          "fixed": true
+        },
+        {
+          "key": "max_num_transforms",
+          "label": "每次最多叠加变换数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 5,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.max_num_transforms"
+        },
+        {
+          "key": "tfs",
+          "label": "固定配置",
+          "type": "json",
+          "default": {
+            "brightness": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "brightness": [
+                  0.8,
+                  1.2
+                ]
+              }
+            },
+            "contrast": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "contrast": [
+                  0.8,
+                  1.2
+                ]
+              }
+            },
+            "saturation": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "saturation": [
+                  0.6,
+                  1.4
+                ]
+              }
+            },
+            "hue": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "hue": [
+                  -0.04,
+                  0.04
+                ]
+              }
+            },
+            "sharpness": {
+              "weight": 1.0,
+              "type": "SharpnessJitter",
+              "kwargs": {
+                "sharpness": [
+                  0.6,
+                  1.4
+                ]
+              }
+            }
+          },
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.tfs",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "ema_weights",
+      "title": "EMA 权重滑动平均",
+      "category": "training_stability",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "训练期间维护指数滑动平均权重，抑制小批量微调震荡、提升实机轨迹平滑度与稳定性。",
+      "params": [
+        {
+          "key": "type",
+          "label": "EMA 衰减策略",
+          "type": "select",
+          "default": "constant",
+          "min": null,
+          "max": null,
+          "options": [
+            "constant",
+            "warmup",
+            "power"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--ema.type"
+        },
+        {
+          "key": "decay",
+          "label": "衰减系数 (decay)",
+          "type": "float",
+          "default": 0.999,
+          "min": 0.9,
+          "max": 0.99999,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--ema.decay"
+        },
+        {
+          "key": "update_after_step",
+          "label": "起始更新步数",
+          "type": "int",
+          "default": 100,
+          "min": 0,
+          "max": 1000000,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--ema.update_after_step"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "grad_accum",
+      "title": "梯度累积（等效放大 Batch）",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在不增加单步显存的前提下累积多步梯度后再更新，适合在 24GB 显存上用 π0.5 模拟更大等效 batch_size。",
+      "params": [
+        {
+          "key": "steps",
+          "label": "梯度累积步数",
+          "type": "int",
+          "default": 2,
+          "min": 2,
+          "max": 128,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--accelerator.gradient_accumulation.steps"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "rollout_compile",
+      "title": "推理期 torch.compile 加速",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在部署启动预热时编译策略 predict_action_chunk，进一步降低实机推理延迟（特别适合 π0.5 T-RTC 无梯度模式）。",
+      "params": [
+        {
+          "key": "use_torch_compile",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--use_torch_compile",
+          "fixed": true
+        },
+        {
+          "key": "torch_compile_mode",
+          "label": "编译模式",
+          "type": "select",
+          "default": "reduce-overhead",
+          "min": null,
+          "max": null,
+          "options": [
+            "reduce-overhead",
+            "default",
+            "max-autotune"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--torch_compile_mode"
+        },
+        {
+          "key": "compile_warmup_inferences",
+          "label": "预热推理次数",
+          "type": "int",
+          "default": 2,
+          "min": 0,
+          "max": 10,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--compile_warmup_inferences"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "ddim_rollout",
+      "title": "Diffusion · 推理期 DDIM 步数覆盖",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "diffusion"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在不重训模型的前提下于部署阶段覆盖 DDIM 采样步数（如 4 步可降至 <25ms 适配 30Hz 实时控制，或选 8/16 步追求高精度）。",
+      "params": [
+        {
+          "key": "num_inference_steps",
+          "label": "推理期 DDIM 步数",
+          "type": "int",
+          "default": 4,
+          "min": 1,
+          "max": 100,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--policy.num_inference_steps"
+        }
+      ],
+      "constraints": {}
+    }
+  ],
+  "dataOps": [
+    {
+      "id": "modify_tasks",
+      "cliOp": "modify_tasks",
+      "title": "修订任务标注",
+      "summary": "统一修改指令或按回合改写，保留原任务数据。",
+      "params": [
+        {
+          "key": "modifyTasksText",
+          "label": "任务文本",
+          "type": "string",
+          "cliFlag": "--operation.new_task",
+          "description": "一条非空指令，或按回合编号映射指令的 JSON 对象。"
+        },
+        {
+          "key": "episodeTasks",
+          "label": "分回合指令",
+          "type": "object",
+          "cliFlag": "--operation.episode_tasks",
+          "description": "示例 {\"0\":\"抓起红块\",\"1\":\"抓起蓝块\"}。编号从 0 开始。"
+        }
+      ]
+    },
+    {
+      "id": "delete_episodes",
+      "cliOp": "delete_episodes",
+      "title": "删除坏回合",
+      "summary": "从副本中剔除指定回合，至少保留一个回合。",
+      "params": [
+        {
+          "key": "deleteEpisodes",
+          "label": "回合编号",
+          "type": "indices",
+          "cliFlag": "--operation.episode_indices",
+          "description": "非负整数数组，或以逗号分隔的编号，例如 1,4,7。"
+        }
+      ]
+    },
+    {
+      "id": "split",
+      "cliOp": "split",
+      "title": "划分数据集",
+      "summary": "按完整回合划分训练、验证和可选测试集。",
+      "params": [
+        {
+          "key": "splitRatio",
+          "label": "划分比例",
+          "type": "ratios",
+          "cliFlag": "--operation.splits",
+          "description": "按 train、val、test 顺序填写两或三个正数，合计须为 1，例如 0.9,0.1。"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "cliOp": "merge",
+      "title": "合并数据集",
+      "summary": "将多批同构的示教合并到新库，先核对单位、字段顺序、标定和机位。",
+      "params": [
+        {
+          "key": "mergeRepoIds",
+          "label": "来源库 ID",
+          "type": "list",
+          "cliFlag": "--operation.repo_ids",
+          "description": "至少两个不同的 owner/name，使用已准备好的本地数据。"
+        }
+      ]
+    },
+    {
+      "id": "recompute_stats",
+      "cliOp": "recompute_stats",
+      "title": "补算统计量",
+      "summary": "在新副本中重算统计量，包括分位数。",
+      "params": [
+        {
+          "key": "overwrite",
+          "label": "覆盖原库",
+          "type": "bool",
+          "cliFlag": "--operation.overwrite",
+          "description": "固定为 false。"
+        }
+      ]
+    },
+    {
+      "id": "remove_features",
+      "cliOp": "remove_features",
+      "title": "移除特征",
+      "summary": "从副本剔除未使用的附加特征，保留核心字段。",
+      "params": [
+        {
+          "key": "removeFeatures",
+          "label": "特征名",
+          "type": "list",
+          "cliFlag": "--operation.feature_names",
+          "description": "非空特征名数组，例如 [\"observation.images.aux\"]。"
+        }
+      ]
+    },
+    {
+      "id": "convert_image_to_video",
+      "cliOp": "convert_video",
+      "title": "图像转视频",
+      "summary": "将逐帧图像编码到新的视频数据集。",
+      "params": [
+        {
+          "key": "vcodec",
+          "label": "视频编码器",
+          "type": "string",
+          "cliFlag": "--operation.vcodec",
+          "description": "沿用 ubuntu.vcodec，先检查本机编码器支持。"
+        }
+      ]
+    },
+    {
+      "id": "dataset_viz",
+      "cliOp": "viz",
+      "title": "Rerun 回合可视化",
+      "summary": "只读取本地数据，按回合查看观测与动作。",
+      "params": [
+        {
+          "key": "episode",
+          "label": "回合编号",
+          "type": "int",
+          "cliFlag": "--episode-index",
+          "description": "从 0 开始，须小于实际总回合数。"
+        }
+      ]
+    }
+  ]
+}

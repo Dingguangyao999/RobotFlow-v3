@@ -1,0 +1,1051 @@
+{
+  "optimizations": [
+    {
+      "id": "rtc_guided",
+      "title": "RTC · 推理引导",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "smolvla"
+      ],
+      "conflictsWith": [
+        "rtc_trained",
+        "remote_server"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "推理时对齐正在执行的动作前缀，限定每次实际执行的步数。",
+      "params": [
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "rtc",
+          "min": null,
+          "max": null,
+          "options": [
+            "rtc"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "mode",
+          "label": "固定配置",
+          "type": "string",
+          "default": "guided",
+          "min": null,
+          "max": null,
+          "options": [
+            "guided"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.mode",
+          "fixed": true
+        },
+        {
+          "key": "execution_horizon",
+          "label": "前缀容量（步）",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.execution_horizon"
+        },
+        {
+          "key": "max_guidance_weight",
+          "label": "最大引导权重",
+          "type": "float",
+          "default": 10,
+          "min": 0,
+          "max": 1000,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.max_guidance_weight"
+        },
+        {
+          "key": "prefix_attention_schedule",
+          "label": "前缀注意力调度",
+          "type": "select",
+          "default": "EXP",
+          "min": null,
+          "max": null,
+          "options": [
+            "EXP",
+            "LINEAR",
+            "ONES",
+            "ZEROS"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.prefix_attention_schedule"
+        },
+        {
+          "key": "queue_threshold",
+          "label": "异步队列补块阈值（步）",
+          "type": "int",
+          "default": 25,
+          "min": 1,
+          "max": 512,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.queue_threshold"
+        }
+      ],
+      "constraints": {
+        "lteChunkSize": [
+          "execution_horizon"
+        ]
+      }
+    },
+    {
+      "id": "rtc_trained",
+      "title": "T-RTC · 训练与推理",
+      "category": "inference_realtime",
+      "stage": "both",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "rtc_guided",
+        "remote_server"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "π0.5 原生训练期前缀条件化。训练延迟 D、前缀容量 H、动作块 C 与队列阈值 Q 需满足 D ≤ H ≤ C − D 且 D ≤ Q（支持无梯度加速推理）。",
+      "params": [
+        {
+          "key": "rtc_training_max_delay",
+          "label": "最大训练延迟步数",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.rtc_training_max_delay"
+        },
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "rtc",
+          "min": null,
+          "max": null,
+          "options": [
+            "rtc"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "mode",
+          "label": "固定配置",
+          "type": "string",
+          "default": "trained",
+          "min": null,
+          "max": null,
+          "options": [
+            "trained"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.mode",
+          "fixed": true
+        },
+        {
+          "key": "execution_horizon",
+          "label": "前缀容量（步）",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.execution_horizon"
+        },
+        {
+          "key": "prefix_attention_schedule",
+          "label": "前缀注意力调度",
+          "type": "select",
+          "default": "EXP",
+          "min": null,
+          "max": null,
+          "options": [
+            "EXP",
+            "LINEAR",
+            "ONES",
+            "ZEROS"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.rtc.prefix_attention_schedule"
+        },
+        {
+          "key": "queue_threshold",
+          "label": "异步队列补块阈值（步）",
+          "type": "int",
+          "default": 25,
+          "min": 1,
+          "max": 512,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.queue_threshold"
+        }
+      ],
+      "constraints": {
+        "lteChunkSize": [
+          "execution_horizon"
+        ],
+        "ltChunkSize": [
+          "rtc_training_max_delay"
+        ]
+      }
+    },
+    {
+      "id": "peft_lora",
+      "title": "PEFT · LoRA",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "pi0_fast",
+        "smolvla",
+        "xvla"
+      ],
+      "conflictsWith": [
+        "pi05_expert_only"
+      ],
+      "extraDeps": [
+        "peft"
+      ],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结基础参数，学习低秩适配器。核对部署环境的基础模型和适配器依赖。",
+      "params": [
+        {
+          "key": "method_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "LORA",
+          "min": null,
+          "max": null,
+          "options": [
+            "LORA"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--peft.method_type",
+          "fixed": true
+        },
+        {
+          "key": "r",
+          "label": "低秩维度",
+          "type": "int",
+          "default": 16,
+          "min": 1,
+          "max": 1024,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--peft.r"
+        },
+        {
+          "key": "lora_alpha",
+          "label": "LoRA 缩放系数",
+          "type": "int",
+          "default": 32,
+          "min": 1,
+          "max": 65536,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--peft.lora_alpha"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "temporal_ensembling",
+      "title": "ACT · 时序集成",
+      "category": "action_smoothing",
+      "stage": "train",
+      "applicablePolicies": [
+        "act"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "每步重新预测并聚合重叠动作块，执行步数必须为 1。",
+      "params": [
+        {
+          "key": "temporal_ensemble_coeff",
+          "label": "时序权重系数",
+          "type": "float",
+          "default": 0.01,
+          "min": 0,
+          "max": 1,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.temporal_ensemble_coeff"
+        }
+      ],
+      "constraints": {
+        "forceActionStepsOne": true
+      }
+    },
+    {
+      "id": "ddim_fast",
+      "title": "Diffusion · DDIM",
+      "category": "inference_realtime",
+      "stage": "train",
+      "applicablePolicies": [
+        "diffusion"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在策略配置中保存 DDIM 调度器和采样步数。",
+      "params": [
+        {
+          "key": "noise_scheduler_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "DDIM",
+          "min": null,
+          "max": null,
+          "options": [
+            "DDIM"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--policy.noise_scheduler_type",
+          "fixed": true
+        },
+        {
+          "key": "num_inference_steps",
+          "label": "推理去噪步数",
+          "type": "int",
+          "default": 16,
+          "min": 1,
+          "max": 1000,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.num_inference_steps"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "train_perf_pack",
+      "title": "BF16 / 梯度检查点 / 编译",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi0",
+        "pi05",
+        "pi0_fast"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "按硬件支持选择精度，按显存预算开启梯度检查点，编译开关默认关闭。",
+      "params": [
+        {
+          "key": "dtype",
+          "label": "策略精度",
+          "type": "select",
+          "default": "bfloat16",
+          "min": null,
+          "max": null,
+          "options": [
+            "bfloat16",
+            "float32"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--policy.dtype"
+        },
+        {
+          "key": "gradient_checkpointing",
+          "label": "梯度检查点",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.gradient_checkpointing"
+        },
+        {
+          "key": "compile_model",
+          "label": "编译模型",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.compile_model"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "image_aug",
+      "title": "在线图像增强（上游默认）",
+      "category": "data_robustness",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "photometric_aug"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "使用 LeRobot 默认增强列表（含 RandomAffine 空间平移/旋转）。精确抓取任务推荐改用「保真光度增强」以保持像素-关节坐标对应。",
+      "params": [
+        {
+          "key": "enable",
+          "label": "启用增强",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.enable",
+          "fixed": true
+        },
+        {
+          "key": "max_num_transforms",
+          "label": "每次最多变换数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 32,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.max_num_transforms"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "remote_server",
+      "title": "远程策略服务",
+      "category": "deployment_arch",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "rtc_guided",
+        "rtc_trained"
+      ],
+      "extraDeps": [
+        "remote"
+      ],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "显式匹配本体与动作语义、服务端模型标识。运行时需核对服务端报告的实际 artifact 标识。",
+      "params": [
+        {
+          "key": "inference_type",
+          "label": "固定配置",
+          "type": "string",
+          "default": "remote",
+          "min": null,
+          "max": null,
+          "options": [
+            "remote"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.type",
+          "fixed": true
+        },
+        {
+          "key": "endpoint",
+          "label": "服务地址 host:port 或 tcp://host:port",
+          "type": "string",
+          "default": "tcp/127.0.0.1:7447",
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.endpoint",
+          "format": "endpoint"
+        },
+        {
+          "key": "deployment",
+          "label": "部署名",
+          "type": "string",
+          "default": "robotflow",
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--inference.deployment",
+          "format": "identifier"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "rollout_dagger",
+      "title": "DAgger / 回合录制",
+      "category": "deployment_arch",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "DAgger 用遥操接管纠偏，episodic 按回合记录。每次部署写入单独的评测数据集。",
+      "params": [
+        {
+          "key": "strategy",
+          "label": "评测录制模式",
+          "type": "select",
+          "default": "dagger",
+          "min": null,
+          "max": null,
+          "options": [
+            "dagger",
+            "episodic"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--strategy.type",
+          "aliases": [
+            "strategy_type",
+            "type",
+            "mode"
+          ]
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_freeze_vision",
+      "title": "π0.5 · 冻结视觉塔",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "pi05_expert_only"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结 SigLIP 视觉编码器，微调语言骨干与动作专家（3.73B/4.14B）。防止小样本过拟合固定背景纹理，同时大幅降低显存以便放大 Batch。",
+      "params": [
+        {
+          "key": "freeze_vision_encoder",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.freeze_vision_encoder",
+          "fixed": true
+        },
+        {
+          "key": "train_expert_only",
+          "label": "固定配置",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.train_expert_only",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_expert_only",
+      "title": "π0.5 · 仅训 Action Expert",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [
+        "pi05_freeze_vision",
+        "peft_lora"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "冻结整个 PaliGemma VLM 骨干，仅微调 300M 动作专家与投影层。显存占用最低、收敛快且不易遗忘预训练多语言语义，适合小样本与新本体快速验证。",
+      "params": [
+        {
+          "key": "train_expert_only",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.train_expert_only",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_relative_actions",
+      "title": "π0.5 · 相对动作表示",
+      "category": "policy_representation",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "将关节目标转为相对当前状态的增量动作（默认排除夹爪保持绝对值），增强跨初始位姿与多本体迁移泛化。启用后写入训练签名，不可与绝对动作检查点混用。",
+      "params": [
+        {
+          "key": "use_relative_actions",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_relative_actions",
+          "fixed": true
+        },
+        {
+          "key": "relative_exclude_joints",
+          "label": "保持绝对值的关节名（JSON 数组，如 [\"gripper\"]）",
+          "type": "list_str",
+          "default": [
+            "gripper"
+          ],
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.relative_exclude_joints"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_mem_memory",
+      "title": "π0.5 · MEM 短时程记忆",
+      "category": "policy_representation",
+      "stage": "train",
+      "applicablePolicies": [
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "启用 MEM 历史观测记忆（视觉/本体独立开关，arXiv:2603.03596），解决遮挡与多阶段长程状态记忆。memory_stride 按采集帧率缩放（30fps 约 30 对应 1 秒）。",
+      "params": [
+        {
+          "key": "use_visual_memory",
+          "label": "启用视觉记忆 (use_visual_memory)",
+          "type": "bool",
+          "default": false,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_visual_memory"
+        },
+        {
+          "key": "use_proprioceptive_memory",
+          "label": "启用本体状态记忆 (use_proprioceptive_memory)",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.use_proprioceptive_memory"
+        },
+        {
+          "key": "memory_frames",
+          "label": "历史帧数 (memory_frames)",
+          "type": "int",
+          "default": 6,
+          "min": 2,
+          "max": 16,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.memory_frames"
+        },
+        {
+          "key": "memory_stride",
+          "label": "采样步距帧数 (memory_stride)",
+          "type": "int",
+          "default": 30,
+          "min": 1,
+          "max": 300,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--policy.memory_stride"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "pi05_rollout_fast",
+      "title": "π0.5 / π0 · 推理快采样与 2× 插值",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "pi0",
+        "pi05"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "推理期独立设置流匹配去噪步数（实测 5 步兼顾速度与精度）并启用控制指令插值（如 30Hz → 60Hz），降低实机抖动与推块延迟。",
+      "params": [
+        {
+          "key": "num_inference_steps",
+          "label": "推理去噪步数",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 100,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--policy.num_inference_steps"
+        },
+        {
+          "key": "interpolation_multiplier",
+          "label": "下发频率插值倍数",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 8,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--interpolation_multiplier"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "photometric_aug",
+      "title": "保真光度增强（无空间平移）",
+      "category": "data_robustness",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [
+        "image_aug"
+      ],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "仅施加 5 项光度扰动（亮度/对比度/饱和度/色相/锐度），显式剔除 RandomAffine，提升光照泛化同时严守像素到抓取坐标的几何一致。",
+      "params": [
+        {
+          "key": "enable",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.enable",
+          "fixed": true
+        },
+        {
+          "key": "backend",
+          "label": "固定配置",
+          "type": "string",
+          "default": "dataloader",
+          "min": null,
+          "max": null,
+          "options": [
+            "dataloader"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.backend",
+          "fixed": true
+        },
+        {
+          "key": "random_order",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.random_order",
+          "fixed": true
+        },
+        {
+          "key": "max_num_transforms",
+          "label": "每次最多叠加变换数",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 5,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.max_num_transforms"
+        },
+        {
+          "key": "tfs",
+          "label": "固定配置",
+          "type": "json",
+          "default": {
+            "brightness": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "brightness": [
+                  0.8,
+                  1.2
+                ]
+              }
+            },
+            "contrast": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "contrast": [
+                  0.8,
+                  1.2
+                ]
+              }
+            },
+            "saturation": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "saturation": [
+                  0.6,
+                  1.4
+                ]
+              }
+            },
+            "hue": {
+              "weight": 1.0,
+              "type": "ColorJitter",
+              "kwargs": {
+                "hue": [
+                  -0.04,
+                  0.04
+                ]
+              }
+            },
+            "sharpness": {
+              "weight": 1.0,
+              "type": "SharpnessJitter",
+              "kwargs": {
+                "sharpness": [
+                  0.6,
+                  1.4
+                ]
+              }
+            }
+          },
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--dataset.image_transforms.tfs",
+          "fixed": true
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "ema_weights",
+      "title": "EMA 权重滑动平均",
+      "category": "training_stability",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "训练期间维护指数滑动平均权重，抑制小批量微调震荡、提升实机轨迹平滑度与稳定性。",
+      "params": [
+        {
+          "key": "type",
+          "label": "EMA 衰减策略",
+          "type": "select",
+          "default": "constant",
+          "min": null,
+          "max": null,
+          "options": [
+            "constant",
+            "warmup",
+            "power"
+          ],
+          "cliTarget": "train",
+          "cliFlag": "--ema.type"
+        },
+        {
+          "key": "decay",
+          "label": "衰减系数 (decay)",
+          "type": "float",
+          "default": 0.999,
+          "min": 0.9,
+          "max": 0.99999,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--ema.decay"
+        },
+        {
+          "key": "update_after_step",
+          "label": "起始更新步数",
+          "type": "int",
+          "default": 100,
+          "min": 0,
+          "max": 1000000,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--ema.update_after_step"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "grad_accum",
+      "title": "梯度累积（等效放大 Batch）",
+      "category": "training_efficiency",
+      "stage": "train",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在不增加单步显存的前提下累积多步梯度后再更新，适合在 24GB 显存上用 π0.5 模拟更大等效 batch_size。",
+      "params": [
+        {
+          "key": "steps",
+          "label": "梯度累积步数",
+          "type": "int",
+          "default": 2,
+          "min": 2,
+          "max": 128,
+          "options": [],
+          "cliTarget": "train",
+          "cliFlag": "--accelerator.gradient_accumulation.steps"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "rollout_compile",
+      "title": "推理期 torch.compile 加速",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "*"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在部署启动预热时编译策略 predict_action_chunk，进一步降低实机推理延迟（特别适合 π0.5 T-RTC 无梯度模式）。",
+      "params": [
+        {
+          "key": "use_torch_compile",
+          "label": "固定配置",
+          "type": "bool",
+          "default": true,
+          "min": null,
+          "max": null,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--use_torch_compile",
+          "fixed": true
+        },
+        {
+          "key": "torch_compile_mode",
+          "label": "编译模式",
+          "type": "select",
+          "default": "reduce-overhead",
+          "min": null,
+          "max": null,
+          "options": [
+            "reduce-overhead",
+            "default",
+            "max-autotune"
+          ],
+          "cliTarget": "rollout",
+          "cliFlag": "--torch_compile_mode"
+        },
+        {
+          "key": "compile_warmup_inferences",
+          "label": "预热推理次数",
+          "type": "int",
+          "default": 2,
+          "min": 0,
+          "max": 10,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--compile_warmup_inferences"
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "id": "ddim_rollout",
+      "title": "Diffusion · 推理期 DDIM 步数覆盖",
+      "category": "inference_realtime",
+      "stage": "rollout",
+      "applicablePolicies": [
+        "diffusion"
+      ],
+      "conflictsWith": [],
+      "extraDeps": [],
+      "sourceRepo": "https://github.com/huggingface/lerobot",
+      "reliability": "official_lerobot",
+      "summary": "在不重训模型的前提下于部署阶段覆盖 DDIM 采样步数（如 4 步可降至 <25ms 适配 30Hz 实时控制，或选 8/16 步追求高精度）。",
+      "params": [
+        {
+          "key": "num_inference_steps",
+          "label": "推理期 DDIM 步数",
+          "type": "int",
+          "default": 4,
+          "min": 1,
+          "max": 100,
+          "options": [],
+          "cliTarget": "rollout",
+          "cliFlag": "--policy.num_inference_steps"
+        }
+      ],
+      "constraints": {}
+    }
+  ]
+}

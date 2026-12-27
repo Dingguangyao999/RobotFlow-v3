@@ -1,0 +1,831 @@
+{
+  "hardware": [
+    {
+      "key": "so101",
+      "title": "SO-101",
+      "desc": "单臂 · Feetech · 6 维",
+      "category": "单臂",
+      "robot": "so101_follower",
+      "teacher": "so101_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "分开标定主从臂，确认角度模式、零点、夹爪方向和限位。切换 SO 型号后重新核对标定。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "robotAliases": [
+        "so_follower"
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "hold_position_on_connect",
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "deg",
+        "shoulder_lift.pos": "deg",
+        "elbow_flex.pos": "deg",
+        "wrist_flex.pos": "deg",
+        "wrist_roll.pos": "deg",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "so100",
+      "title": "SO-100",
+      "desc": "单臂 · Feetech · 6 维",
+      "category": "单臂",
+      "robot": "so100_follower",
+      "teacher": "so100_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "分开标定主从臂，确认角度模式、零点、夹爪方向和限位。切换 SO 型号后重新核对标定。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "robotAliases": [
+        "so_follower"
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "hold_position_on_connect",
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "deg",
+        "shoulder_lift.pos": "deg",
+        "elbow_flex.pos": "deg",
+        "wrist_flex.pos": "deg",
+        "wrist_roll.pos": "deg",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "bi_so",
+      "title": "双臂 SO",
+      "desc": "左右协同 · Feetech · 12 维",
+      "category": "双臂",
+      "robot": "bi_so_follower",
+      "teacher": "bi_so_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "left_shoulder_pan.pos",
+        "left_shoulder_lift.pos",
+        "left_elbow_flex.pos",
+        "left_wrist_flex.pos",
+        "left_wrist_roll.pos",
+        "left_gripper.pos",
+        "right_shoulder_pan.pos",
+        "right_shoulder_lift.pos",
+        "right_elbow_flex.pos",
+        "right_wrist_flex.pos",
+        "right_wrist_roll.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_shoulder_pan.pos",
+        "left_shoulder_lift.pos",
+        "left_elbow_flex.pos",
+        "left_wrist_flex.pos",
+        "left_wrist_roll.pos",
+        "left_gripper.pos",
+        "right_shoulder_pan.pos",
+        "right_shoulder_lift.pos",
+        "right_elbow_flex.pos",
+        "right_wrist_flex.pos",
+        "right_wrist_roll.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [
+        "left_arm_config.port",
+        "right_arm_config.port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0",
+        "/dev/ttyACM2"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1",
+        "/dev/ttyACM3"
+      ],
+      "defaultPortsWindows": [
+        "COM3",
+        "COM5"
+      ],
+      "defaultLeadersWindows": [
+        "COM4",
+        "COM6"
+      ],
+      "role": "双臂",
+      "safetyNotes": "四个端口逐一绑定，先分别标定两侧，再确认左右顺序、同步和防碰撞区域；当前 LeRobot 0.7.1 的 BiSOFollower 未向子臂透传 hold_position_on_connect，已禁用该项以防误导。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "safetyArmPrefixes": [
+        "left_arm_config",
+        "right_arm_config"
+      ],
+      "units": {
+        "left_shoulder_pan.pos": "deg",
+        "left_shoulder_lift.pos": "deg",
+        "left_elbow_flex.pos": "deg",
+        "left_wrist_flex.pos": "deg",
+        "left_wrist_roll.pos": "deg",
+        "left_gripper.pos": "normalized_0_100",
+        "right_shoulder_pan.pos": "deg",
+        "right_shoulder_lift.pos": "deg",
+        "right_elbow_flex.pos": "deg",
+        "right_wrist_flex.pos": "deg",
+        "right_wrist_roll.pos": "deg",
+        "right_gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "openarm",
+      "title": "OpenArm",
+      "desc": "7 轴 + 夹爪 · CAN FD · 8 维",
+      "category": "单臂",
+      "robot": "openarm_follower",
+      "teacher": "openarm_leader",
+      "driver": "openarms",
+      "bus": "can",
+      "unit": "deg",
+      "space": "joint_position",
+      "tool": "gripper_deg",
+      "state": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "joint_7.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "joint_7.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "can0"
+      ],
+      "defaultLeadersUbuntu": [
+        "can1"
+      ],
+      "defaultPortsWindows": [
+        "can0"
+      ],
+      "defaultLeadersWindows": [
+        "can1"
+      ],
+      "role": "单臂 · SocketCAN",
+      "safetyNotes": "Linux SocketCAN 示例。断电核对终端电阻、电源、主从总线和 CAN FD 仲裁与数据速率。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "canPreset": "fd",
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ]
+    },
+    {
+      "key": "koch",
+      "title": "Koch v1.1",
+      "desc": "单臂 · Dynamixel · 6 维",
+      "category": "单臂",
+      "robot": "koch_follower",
+      "teacher": "koch_leader",
+      "driver": "dynamixel",
+      "bus": "serial",
+      "unit": "normalized_-100_100",
+      "space": "joint_position",
+      "tool": "gripper_0_100",
+      "state": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "单臂",
+      "safetyNotes": "核对舵机 ID 和归一化区间，不能直接复用同维度 SO 的角度命令。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "cli",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "shoulder_pan.pos": "normalized_-100_100",
+        "shoulder_lift.pos": "normalized_-100_100",
+        "elbow_flex.pos": "normalized_-100_100",
+        "wrist_flex.pos": "normalized_-100_100",
+        "wrist_roll.pos": "normalized_-100_100",
+        "gripper.pos": "normalized_0_100"
+      }
+    },
+    {
+      "key": "piper",
+      "title": "AgileX PiPER",
+      "desc": "6 轴 + 夹爪 · SocketCAN · 7 维",
+      "category": "单臂",
+      "robot": "piper_follower",
+      "teacher": "piper_leader",
+      "driver": "",
+      "bus": "can",
+      "unit": "rad_mm",
+      "space": "joint_position",
+      "tool": "gripper_width_mm",
+      "state": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "gripper.pos"
+      ],
+      "action": [
+        "joint_1.pos",
+        "joint_2.pos",
+        "joint_3.pos",
+        "joint_4.pos",
+        "joint_5.pos",
+        "joint_6.pos",
+        "gripper.pos"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "can0"
+      ],
+      "defaultLeadersUbuntu": [
+        "can1"
+      ],
+      "defaultPortsWindows": [
+        "can0"
+      ],
+      "defaultLeadersWindows": [
+        "can1"
+      ],
+      "role": "单臂 · 驱动插件",
+      "safetyNotes": "需另装并注册 PiPER 驱动插件。按固件核对 CAN 速率、关节单位和夹爪行程，默认使用经典 CAN。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "side",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "canPreset": "classic",
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    },
+    {
+      "key": "aloha",
+      "title": "ALOHA",
+      "desc": "双臂 · Dynamixel · 14 维",
+      "category": "双臂",
+      "robot": "aloha_follower",
+      "teacher": "aloha_leader",
+      "driver": "dynamixel",
+      "bus": "serial",
+      "unit": "rad",
+      "space": "joint_position",
+      "tool": "gripper_position",
+      "state": [
+        "left_waist.pos",
+        "left_shoulder.pos",
+        "left_elbow.pos",
+        "left_forearm_roll.pos",
+        "left_wrist_angle.pos",
+        "left_wrist_rotate.pos",
+        "left_gripper.pos",
+        "right_waist.pos",
+        "right_shoulder.pos",
+        "right_elbow.pos",
+        "right_forearm_roll.pos",
+        "right_wrist_angle.pos",
+        "right_wrist_rotate.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_waist.pos",
+        "left_shoulder.pos",
+        "left_elbow.pos",
+        "left_forearm_roll.pos",
+        "left_wrist_angle.pos",
+        "left_wrist_rotate.pos",
+        "left_gripper.pos",
+        "right_waist.pos",
+        "right_shoulder.pos",
+        "right_elbow.pos",
+        "right_forearm_roll.pos",
+        "right_wrist_angle.pos",
+        "right_wrist_rotate.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [
+        "left_arm_config.port",
+        "right_arm_config.port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0",
+        "/dev/ttyACM2"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1",
+        "/dev/ttyACM3"
+      ],
+      "defaultPortsWindows": [
+        "COM3",
+        "COM5"
+      ],
+      "defaultLeadersWindows": [
+        "COM4",
+        "COM6"
+      ],
+      "role": "双臂",
+      "safetyNotes": "按所装 ALOHA 适配器核对主从臂端口、关节方向和夹爪映射。验证同步、双臂互锁及相机命名。",
+      "cameraDefaults": [
+        {
+          "key": "top",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    },
+    {
+      "key": "lekiwi",
+      "title": "LeKiwi",
+      "desc": "移动底座 + 单臂 · 9 维",
+      "category": "移动操作",
+      "robot": "lekiwi",
+      "teacher": "so101_leader",
+      "driver": "feetech",
+      "bus": "serial",
+      "unit": "deg_m_s_deg_s",
+      "space": "joint_position_base_velocity",
+      "tool": "gripper_0_100",
+      "state": [
+        "arm_shoulder_pan.pos",
+        "arm_shoulder_lift.pos",
+        "arm_elbow_flex.pos",
+        "arm_wrist_flex.pos",
+        "arm_wrist_roll.pos",
+        "arm_gripper.pos",
+        "x.vel",
+        "y.vel",
+        "theta.vel"
+      ],
+      "action": [
+        "arm_shoulder_pan.pos",
+        "arm_shoulder_lift.pos",
+        "arm_elbow_flex.pos",
+        "arm_wrist_flex.pos",
+        "arm_wrist_roll.pos",
+        "arm_gripper.pos",
+        "x.vel",
+        "y.vel",
+        "theta.vel"
+      ],
+      "portKeys": [
+        "port"
+      ],
+      "defaultPortsUbuntu": [
+        "/dev/ttyACM0"
+      ],
+      "defaultLeadersUbuntu": [
+        "/dev/ttyACM1"
+      ],
+      "defaultPortsWindows": [
+        "COM3"
+      ],
+      "defaultLeadersWindows": [
+        "COM4"
+      ],
+      "role": "移动操作",
+      "safetyNotes": "底盘速度与关节位置分别限幅。确认本地驱动与底盘遥控输入，机械臂主臂不能代替底盘遥控器。",
+      "cameraDefaults": [
+        {
+          "key": "front",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "supportLevel": "upstream",
+      "supportedSafetyFlags": [
+        "disable_torque_on_disconnect",
+        "max_relative_target"
+      ],
+      "units": {
+        "arm_shoulder_pan.pos": "deg",
+        "arm_shoulder_lift.pos": "deg",
+        "arm_elbow_flex.pos": "deg",
+        "arm_wrist_flex.pos": "deg",
+        "arm_wrist_roll.pos": "deg",
+        "arm_gripper.pos": "normalized_0_100",
+        "x.vel": "m/s",
+        "y.vel": "m/s",
+        "theta.vel": "deg/s"
+      }
+    },
+    {
+      "key": "humanoid_dual",
+      "title": "通用双臂 / 人形",
+      "desc": "ROS 2 或厂商 SDK · 双臂插件模板",
+      "category": "工业与人形",
+      "robot": "humanoid_dual",
+      "teacher": "humanoid_teleop",
+      "driver": "",
+      "bus": "ros2",
+      "unit": "rad",
+      "space": "joint_position",
+      "tool": "gripper_position",
+      "state": [
+        "left_joint_1.pos",
+        "left_joint_2.pos",
+        "left_joint_3.pos",
+        "left_joint_4.pos",
+        "left_joint_5.pos",
+        "left_joint_6.pos",
+        "left_joint_7.pos",
+        "left_gripper.pos",
+        "right_joint_1.pos",
+        "right_joint_2.pos",
+        "right_joint_3.pos",
+        "right_joint_4.pos",
+        "right_joint_5.pos",
+        "right_joint_6.pos",
+        "right_joint_7.pos",
+        "right_gripper.pos"
+      ],
+      "action": [
+        "left_joint_1.pos",
+        "left_joint_2.pos",
+        "left_joint_3.pos",
+        "left_joint_4.pos",
+        "left_joint_5.pos",
+        "left_joint_6.pos",
+        "left_joint_7.pos",
+        "left_gripper.pos",
+        "right_joint_1.pos",
+        "right_joint_2.pos",
+        "right_joint_3.pos",
+        "right_joint_4.pos",
+        "right_joint_5.pos",
+        "right_joint_6.pos",
+        "right_joint_7.pos",
+        "right_gripper.pos"
+      ],
+      "portKeys": [],
+      "defaultPortsUbuntu": [],
+      "defaultLeadersUbuntu": [],
+      "defaultPortsWindows": [],
+      "defaultLeadersWindows": [],
+      "role": "工业与人形",
+      "safetyNotes": "示例只描述上肢。按 SDK 替换关节顺序、单位、通信参数及遥操插件。平衡、限速、急停交由本机控制器。",
+      "cameraDefaults": [
+        {
+          "key": "head",
+          "type": "opencv",
+          "index": "0",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "left_wrist",
+          "type": "opencv",
+          "index": "1",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        },
+        {
+          "key": "right_wrist",
+          "type": "opencv",
+          "index": "2",
+          "width": 640,
+          "height": 480,
+          "fps": null,
+          "useDepth": false,
+          "extraParams": {}
+        }
+      ],
+      "requiresPlugin": true,
+      "supportLevel": "external",
+      "hint": "仅为双臂插件模板。须按实物的 SDK、关节顺序、控制模式及标定文件另建档案，不可套用同名 G1 的其他驱动。"
+    },
+    {
+      "key": "custom",
+      "title": "第三方设备",
+      "desc": "空白 LeRobot 插件模板",
+      "category": "自定义",
+      "robot": "",
+      "teacher": "",
+      "driver": "",
+      "bus": "custom",
+      "unit": "",
+      "space": "",
+      "tool": "",
+      "state": [],
+      "action": [],
+      "portKeys": [],
+      "defaultPortsUbuntu": [],
+      "defaultLeadersUbuntu": [],
+      "defaultPortsWindows": [],
+      "defaultLeadersWindows": [],
+      "role": "自定义",
+      "safetyNotes": "填写已注册的插件、动作语义、标定约定和传感器，核对急停与本地保护后使用。",
+      "cameraDefaults": [],
+      "requiresPlugin": true,
+      "supportLevel": "external"
+    }
+  ]
+}

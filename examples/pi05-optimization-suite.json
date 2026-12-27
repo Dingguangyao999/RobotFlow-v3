@@ -1,0 +1,419 @@
+{
+  "schema": 2,
+  "run": "pi05_opt_suite_01",
+  "platform": "ubuntu",
+  "ubuntu": {
+    "distro": "22.04",
+    "lerobotSource": "auto",
+    "canBitrate": 1000000,
+    "canDbitrate": 5000000,
+    "canFd": true,
+    "usbLowLatency": true,
+    "videoBackend": "pyav",
+    "vcodec": "libsvtav1"
+  },
+  "hardware": "so101",
+  "deviceId": "rig01",
+  "calibration": "v1",
+  "ports": [
+    "/dev/ttyACM0"
+  ],
+  "leaders": [
+    "/dev/ttyACM1"
+  ],
+  "custom": {
+    "robot": "",
+    "teacher": "",
+    "robotParams": {},
+    "teacherParams": {},
+    "state": [],
+    "action": [],
+    "unit": "",
+    "space": "",
+    "tool": ""
+  },
+  "customCatalog": {
+    "hardware": [],
+    "policies": [],
+    "optimizations": []
+  },
+  "cameras": [
+    {
+      "key": "external",
+      "type": "opencv",
+      "index": "0",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "fourcc": "MJPG",
+      "extraParams": {}
+    },
+    {
+      "key": "wrist",
+      "type": "opencv",
+      "index": "1",
+      "width": 640,
+      "height": 480,
+      "fps": null,
+      "useDepth": false,
+      "fourcc": "MJPG",
+      "extraParams": {}
+    }
+  ],
+  "task": "Pick up the object and place it at the target",
+  "dataset": "local/robot_pick_place_pi05",
+  "root": "datasets/robot_pick_place_pi05",
+  "fps": 30,
+  "episodes": 50,
+  "collection": {
+    "episodeTimeS": 45,
+    "resetTimeS": 10,
+    "displayData": false,
+    "multiTasks": [
+      "Pick up the object and place it at the target"
+    ],
+    "videoEncoding": true
+  },
+  "dataPipeline": {
+    "renameMap": {},
+    "editOps": {
+      "modifyTasksText": "",
+      "deleteEpisodes": "",
+      "splitRatio": "0.9,0.1",
+      "mergeRepoIds": [],
+      "mergeRoots": [],
+      "removeFeatures": []
+    }
+  },
+  "training": {
+    "steps": 10000,
+    "saveFreq": 5000,
+    "logFreq": 20,
+    "evalFreq": 0,
+    "seed": 1000,
+    "device": "cuda",
+    "duration": 35,
+    "resume": false,
+    "evalSplit": 0.1
+  },
+  "rollout": {
+    "interactive": true,
+    "returnToInitialPosition": true,
+    "displayData": true,
+    "displayMode": "rerun",
+    "displayPort": 9877,
+    "interpolationMultiplier": 2
+  },
+  "hardwareSafety": {
+    "holdPositionOnConnect": true,
+    "disableTorqueOnDisconnect": false,
+    "maxRelativeTarget": 6,
+    "calibrationIdOverride": "",
+    "leaderCalibrationIdOverride": ""
+  },
+  "runtime": {
+    "pythonBin": "",
+    "extraPath": "",
+    "offlineMode": false,
+    "numWorkers": 4
+  },
+  "variants": [
+    {
+      "variantId": "pi05_vanilla",
+      "label": "π0.5 原生全参基线",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 4,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {
+        "empty_cameras": 1
+      },
+      "renameMap": {},
+      "optimizations": [
+        {
+          "id": "train_perf_pack",
+          "params": {
+            "dtype": "bfloat16",
+            "gradient_checkpointing": true,
+            "compile_model": false
+          }
+        }
+      ],
+      "params": {},
+      "rolloutParams": {},
+      "runtime": {}
+    },
+    {
+      "variantId": "pi05_opt_v2_trtc",
+      "label": "π0.5 主力优化 (冻结视觉 + 纯光度 + T-RTC + 快采样)",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {
+        "empty_cameras": 1
+      },
+      "renameMap": {},
+      "optimizations": [
+        {
+          "id": "pi05_freeze_vision",
+          "params": {}
+        },
+        {
+          "id": "photometric_aug",
+          "params": {
+            "max_num_transforms": 3
+          }
+        },
+        {
+          "id": "rtc_trained",
+          "params": {
+            "rtc_training_max_delay": 10,
+            "execution_horizon": 10,
+            "prefix_attention_schedule": "EXP",
+            "queue_threshold": 25
+          }
+        },
+        {
+          "id": "train_perf_pack",
+          "params": {
+            "dtype": "bfloat16",
+            "gradient_checkpointing": true,
+            "compile_model": false
+          }
+        },
+        {
+          "id": "pi05_rollout_fast",
+          "params": {
+            "num_inference_steps": 5,
+            "interpolation_multiplier": 2
+          }
+        }
+      ],
+      "params": {},
+      "rolloutParams": {},
+      "runtime": {}
+    },
+    {
+      "variantId": "pi05_expert_trtc",
+      "label": "π0.5 轻量快训 (仅训 Action Expert + T-RTC)",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {
+        "empty_cameras": 1
+      },
+      "renameMap": {},
+      "optimizations": [
+        {
+          "id": "pi05_expert_only",
+          "params": {}
+        },
+        {
+          "id": "photometric_aug",
+          "params": {
+            "max_num_transforms": 3
+          }
+        },
+        {
+          "id": "rtc_trained",
+          "params": {
+            "rtc_training_max_delay": 10,
+            "execution_horizon": 10,
+            "prefix_attention_schedule": "EXP",
+            "queue_threshold": 25
+          }
+        },
+        {
+          "id": "train_perf_pack",
+          "params": {
+            "dtype": "bfloat16",
+            "gradient_checkpointing": true,
+            "compile_model": false
+          }
+        },
+        {
+          "id": "pi05_rollout_fast",
+          "params": {
+            "num_inference_steps": 5,
+            "interpolation_multiplier": 2
+          }
+        }
+      ],
+      "params": {},
+      "rolloutParams": {},
+      "runtime": {}
+    },
+    {
+      "variantId": "pi05_lora_ema",
+      "label": "π0.5 低显存稳态 (PEFT LoRA + EMA + Guided RTC)",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 8,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {
+        "empty_cameras": 1
+      },
+      "renameMap": {},
+      "optimizations": [
+        {
+          "id": "peft_lora",
+          "params": {
+            "r": 16,
+            "lora_alpha": 32
+          }
+        },
+        {
+          "id": "photometric_aug",
+          "params": {
+            "max_num_transforms": 3
+          }
+        },
+        {
+          "id": "ema_weights",
+          "params": {
+            "type": "constant",
+            "decay": 0.999,
+            "update_after_step": 100
+          }
+        },
+        {
+          "id": "rtc_guided",
+          "params": {
+            "execution_horizon": 10,
+            "max_guidance_weight": 10,
+            "prefix_attention_schedule": "EXP",
+            "queue_threshold": 25
+          }
+        },
+        {
+          "id": "train_perf_pack",
+          "params": {
+            "dtype": "bfloat16",
+            "gradient_checkpointing": true,
+            "compile_model": false
+          }
+        },
+        {
+          "id": "pi05_rollout_fast",
+          "params": {
+            "num_inference_steps": 5,
+            "interpolation_multiplier": 2
+          }
+        }
+      ],
+      "params": {},
+      "rolloutParams": {},
+      "runtime": {}
+    },
+    {
+      "variantId": "pi05_rel_mem",
+      "label": "π0.5 跨本体长程进阶 (冻结视觉 + 相对动作 + MEM 记忆)",
+      "policyId": "pi05",
+      "base": "lerobot/pi05_base",
+      "batch": 4,
+      "steps": null,
+      "saveFreq": null,
+      "lr": 2.5e-05,
+      "weightDecay": 0.01,
+      "gradClipNorm": 1,
+      "optimizerType": "adamw",
+      "schedulerType": "",
+      "chunkSize": 50,
+      "nActionSteps": 50,
+      "lossConfig": {
+        "empty_cameras": 1
+      },
+      "renameMap": {},
+      "optimizations": [
+        {
+          "id": "pi05_freeze_vision",
+          "params": {}
+        },
+        {
+          "id": "pi05_relative_actions",
+          "params": {
+            "relative_exclude_joints": [
+              "gripper"
+            ]
+          }
+        },
+        {
+          "id": "pi05_mem_memory",
+          "params": {
+            "use_visual_memory": false,
+            "use_proprioceptive_memory": true,
+            "memory_frames": 6,
+            "memory_stride": 30
+          }
+        },
+        {
+          "id": "photometric_aug",
+          "params": {
+            "max_num_transforms": 3
+          }
+        },
+        {
+          "id": "grad_accum",
+          "params": {
+            "steps": 2
+          }
+        },
+        {
+          "id": "train_perf_pack",
+          "params": {
+            "dtype": "bfloat16",
+            "gradient_checkpointing": true,
+            "compile_model": false
+          }
+        },
+        {
+          "id": "pi05_rollout_fast",
+          "params": {
+            "num_inference_steps": 5,
+            "interpolation_multiplier": 2
+          }
+        }
+      ],
+      "params": {},
+      "rolloutParams": {},
+      "runtime": {}
+    }
+  ],
+  "results": [],
+  "trainingLogs": []
+}
