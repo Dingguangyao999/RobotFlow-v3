@@ -1,6 +1,6 @@
-# RobotFlow v2.2 · π0.5 主线优化插件与多本体迁移指南
+# RobotFlow v3.0 · π0.5 主线优化插件与多本体迁移指南
 
-本指南整理了 RobotFlow v2.2 内置、全部经过 LeRobot 源码与真实 `TrainPipelineConfig` / `RolloutConfig` 解析核验的 **π0.5 优化方案**，以及如何在**不绑定单一硬件**的前提下将同一套 π0.5 优化流水线平滑迁移到单臂、双臂、CAN 机械臂及外部新本体。
+本指南整理了 RobotFlow v3.0 内置、全部经过 LeRobot 源码与真实 `TrainPipelineConfig` / `RolloutConfig` 解析核验的 **π0.5 优化方案**，以及如何在**不绑定单一硬件**的前提下将同一套 π0.5 优化流水线平滑迁移到单臂、双臂、CAN 机械臂及外部新本体。
 
 ---
 

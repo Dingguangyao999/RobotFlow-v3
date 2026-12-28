@@ -17,7 +17,7 @@
 3. **02 RDS 风格多本体只读数据集质量体检（`src/dataset_quality.py`）**：
    - 分批流式读取 Parquet，按特征名自动区分单臂/双臂/多夹爪/底盘速度通道并自适应弧度与角度阈值，严格拦截 NaN/Inf 状态/动作/时间戳与单帧残缺回合，严格 RFC 8259 JSON 输出（`allow_nan=False`）。
 4. **03 π0.5 主线 19 项优化插件 + 安全 Model Arithmetic 权重融合（`src/pi05_merge.py`）**：
-   - 仅融合经 `robotflow.weights_files()` 确认的主策略/适配器权重分片，强制校验完整 `config.json` 与预处理器/归一化统计字节级一致（绝不错误插值统计量）、张量 dtype/有限性及非浮点缓冲区一致，经同级暂存目录原子发布并生成 `experimental: true` 溯源凭据。
+   - 仅融合经 `robotflow.weights_files()` 确认的主策略/适配器权重分片，对 `config.json` 做严格结构与有限值校验（仅忽略显式发布/运行期元数据字段；LoRA 适配器还强制校验完整 `adapter_config.json` 与底座路径一致），并对预处理器/归一化统计执行字节级一致性校验（绝不错误插值统计量）、张量 dtype/有限性及非浮点缓冲区一致检查，经同级暂存目录原子发布并生成 `experimental: true` 溯源凭据。
 5. **04 一键训练控制台 & 实时监控**：经 `robotflow.py` 单一门禁校验数据与续训签名并自动签封 `robotflow.json` / `robotflow_step.json`；实时绘制内联 SVG Loss 曲线，导入历史 `train.log` 独立存储不被轮询覆盖。
 6. **06 按键式真机推理控制台 & 不可变快照计分**：
    - 强制开启 `--interactive=true`（模型加载就绪前静止等待，明确透传 `--return_to_initial_position=true|false`），严格对齐 LeRobot `interactive.py` 真实协议（`/start`、`/subtask <text>`、`/vqa <text>`、`/reset`、`/stop`），且快捷记分绑定本次已部署模型的不可变快照（变体/检查点/已确认任务/会话 ID）。
@@ -26,6 +26,8 @@
    - Studio 服务默认强制仅绑定回环地址，启用每次启动随机 256-bit 会话令牌 (`X-RobotFlow-Token`)、严格 `Host` / 同源 `Origin` / `application/json` 校验、CSP `frame-ancestors 'none'`、不可变每会话 `sessionId` 隔离与 SSE 溢出自动 `resync`。
 
 ## 快速启动（Live Studio 模式）
+
+Live Studio 的 POSIX PTY 交互控制与训练执行仅支持 Linux/Ubuntu。Windows 下可以直接双击离线 `RobotFlow.html` 规划并导出方案，运行 CLI 预览和单测，也可以通过 `python src/studio_server.py` 启动非 PTY 本地接口。
 
 ```bash
 cd RobotFlow-v3
@@ -76,6 +78,12 @@ python src/robotflow.py rollout --variant pi05_rtc_trained --checkpoint 10000
 - `check --metadata-only` 用于快速预览。`check` 读取真实数据，需安装当前 LeRobot 环境中的 PyArrow、Pillow 和 PyAV。缺少来源记录的数据可用于合格的离线训练，其产物不放行真机。若能确认原采集条件，请在训练前按 [使用说明](docs/architecture-framework.md) 登记来源。
 - 训练、数据编辑和设备命令默认仅预览。添加 `--execute` 才启动相应步骤。实机相关步骤另需 `--confirm-device`，其值来自本次 `identity`。`--out` 会写出新文件。完成前一项不会自动运行下一项。
 - 不要将网页显示的“方案格式通过”视作硬件验收。未核实的 G1 厂商驱动、坐标定义和关节限位仍需单独接入。换本体后需要重新验证数据、动作语义和模型，通常还要重新采集或微调。
+
+## 上游源码与模型权重来源说明
+
+本仓库不内置上游框架代码或模型权重。19 项优化全部基于官方 LeRobot 的原生 CLI 能力。运行 `ubuntu-setup` 生成的 `ubuntu_setup.sh` 会按环境方案拉取固定提交号的 LeRobot 源码，并安装对应的 Python extras。训练时，LeRobot 按方案从 Hugging Face Hub 下载所需的预训练底座，例如 `lerobot/pi05_base`。
+
+本工作台调用 LeRobot 内置的 PyTorch 移植版 π0.5。**本工作台不会下载或运行 `Physical-Intelligence/openpi` 原版源码**，`openpi` 仅作为设计参考。
 
 ## 本次验证覆盖
 

@@ -311,6 +311,28 @@ function uniqueVariantId(baseId, plan = STATE.plan) {
   return `${cleanBase}_${n}`;
 }
 
+function normalizeCheckpointStep(raw) {
+  if (raw == null) return null;
+  if (typeof raw === "number") {
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  }
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s) return null;
+  if (s === "last") return "last";
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s) || /^0[xXoObB]/.test(s)) {
+    return null;
+  }
+  if (s.length <= 64 && /^[A-Za-z0-9._-]+$/.test(s) && s !== "." && s !== "..") {
+    return s;
+  }
+  return null;
+}
+
 function migratePlan(raw) {
   requireOk(raw && typeof raw === "object" && !Array.isArray(raw), "方案必须为 JSON 对象");
   requireOk(raw.schema === 1 || raw.schema === 2, `不支持的配置版本 schema=${raw.schema}`);
@@ -460,8 +482,9 @@ function migratePlan(raw) {
   for(const r of data.results) {
     requireOk(r && Number.isSafeInteger(r.trials) && r.trials>0 && Number.isSafeInteger(r.success)
       && r.success>=0 && r.success<=r.trials, "导入评测的试验数或成功数无效");
-    requireOk(r.checkpointStep==="last" || (Number.isSafeInteger(Number(r.checkpointStep)) && Number(r.checkpointStep)>0), "评测步数无效");
-    if(r.checkpointStep!=="last") r.checkpointStep=Number(r.checkpointStep);
+    const normStep = normalizeCheckpointStep(r.checkpointStep);
+    requireOk(normStep != null, "评测步数无效");
+    r.checkpointStep = normStep;
     requireOk(r.isDemo==null || typeof r.isDemo==="boolean", "评测来源标记无效");
     for (const k of ["failureTags","optTags"]) requireOk(r[k]==null || (Array.isArray(r[k]) && r[k].every(x=>typeof x==="string")), "评测标签格式有误");
     for (const k of ["delay","delayP50","delayP95","smoothnessScore","selectAccuracy","interventions","time"]) {
@@ -1303,21 +1326,46 @@ function parseTrainingLog(text, filename) {
       }
     }
   } else {
-    // CSV with header
     const lines = cleanText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    requireOk(lines.length >= 2, "CSV 日志至少需要表头和一行数据");
-    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const headers = (lines[0] || "").split(",").map((h) => h.trim().toLowerCase());
     const iStep = headers.findIndex((h) => ["step", "steps", "iter", "iteration"].includes(h));
     const iLoss = headers.findIndex((h) => ["loss", "train_loss"].includes(h));
     const iLr = headers.findIndex((h) => ["lr", "learning_rate"].includes(h));
-    requireOk(iStep >= 0 && iLoss >= 0, "CSV 日志需包含 step 和 loss 列");
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(",");
-      points.push({
-        step: cols[iStep]?.trim() ? Number(cols[iStep]) : NaN,
-        loss: cols[iLoss]?.trim() ? Number(cols[iLoss]) : NaN,
-        lr: iLr >= 0 && cols[iLr]?.trim() ? Number(cols[iLr]) : null,
-      });
+    if (iStep >= 0 && iLoss >= 0) {
+      // CSV with header
+      requireOk(lines.length >= 2, "CSV 日志至少需要表头和一行数据");
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(",");
+        points.push({
+          step: cols[iStep]?.trim() ? Number(cols[iStep]) : NaN,
+          loss: cols[iLoss]?.trim() ? Number(cols[iLoss]) : NaN,
+          lr: iLr >= 0 && cols[iLr]?.trim() ? Number(cols[iLr]) : null,
+        });
+      }
+    } else {
+      // LeRobot plain-text train.log (with optional ANSI escapes and K/M step suffixes)
+      const ansiRe = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+      const stepRe = /\bstep:(\d+(?:\.\d+)?)([kKmM]?)\b/;
+      const lossRe = /\bloss:([^\s,;]+)/;
+      const lrRe = /\blr:([^\s,;]+)/;
+      for (const rawLine of lines) {
+        const line = rawLine.replace(ansiRe, "");
+        const sm = stepRe.exec(line);
+        const lm = lossRe.exec(line);
+        if (!sm || !lm) continue;
+        const stepBase = Number(sm[1]);
+        const mult = sm[2].toLowerCase() === "k" ? 1000 : sm[2].toLowerCase() === "m" ? 1000000 : 1;
+        const step = Number.isFinite(stepBase) ? Math.round(stepBase * mult) : NaN;
+        const loss = Number(lm[1]);
+        const lrm = lrRe.exec(line);
+        const lrVal = lrm ? Number(lrm[1]) : null;
+        points.push({
+          step,
+          loss,
+          lr: lrVal != null && Number.isFinite(lrVal) ? lrVal : null,
+        });
+      }
+      requireOk(points.length > 0, "未识别到 JSON / JSONL / CSV（含 step,loss 列）或 LeRobot .log（step:... loss:...）格式");
     }
   }
 

@@ -24,14 +24,61 @@ function metricValue(r, metric) {
   return null;
 }
 
+const RESULT_CONTEXT_CACHE = new Map();
+const MAX_RESULT_CONTEXT_CACHE = 2000;
+const MAX_CONTEXT_JSON_DEPTH = 16;
+
+function canonicalizeContextJson(value, depth) {
+  if (depth > MAX_CONTEXT_JSON_DEPTH) throw new Error("context nesting too deep");
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("non-finite context number");
+    return value;
+  }
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeContextJson(item, depth + 1));
+  }
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    out[key] = canonicalizeContextJson(value[key], depth + 1);
+  }
+  return out;
+}
+
+function normalizeResultContext(encoded) {
+  if (typeof encoded !== "string" || !encoded) return encoded ?? "";
+  if (RESULT_CONTEXT_CACHE.has(encoded)) return RESULT_CONTEXT_CACHE.get(encoded);
+  let result = encoded;
+  try {
+    const decoded = JSON.parse(encoded);
+    if (Array.isArray(decoded)) {
+      // Studio and browser recordings can serialize equivalent objects and numbers differently.
+      result = JSON.stringify(canonicalizeContextJson(decoded, 0));
+    }
+  } catch {
+    result = encoded;
+  }
+  if (RESULT_CONTEXT_CACHE.size >= MAX_RESULT_CONTEXT_CACHE) {
+    RESULT_CONTEXT_CACHE.clear();
+  }
+  RESULT_CONTEXT_CACHE.set(encoded, result);
+  return result;
+}
+
+function numericCheckpointStep(step) {
+  const norm = typeof normalizeCheckpointStep === "function" ? normalizeCheckpointStep(step) : step;
+  return typeof norm === "number" && Number.isSafeInteger(norm) && norm > 0 ? norm : null;
+}
+
 // Compare only repeated trials with the same provenance. Never pool demo and real data.
 function comparisonContext(r) {
   return JSON.stringify([!!r.isDemo, r.run, r.hardware, r.deviceId, r.dataset, r.task, r.calibration,
-    r.fps, r.cameras, r.setup, r.protocol, r.policyId, r.planContext]);
+    r.fps, r.cameras, normalizeResultContext(r.setup), r.protocol, r.policyId,
+    normalizeResultContext(r.planContext), normalizeResultContext(r.rolloutContext ?? "")]);
 }
 function seriesKey(r, includeStep = false) {
   return JSON.stringify([comparisonContext(r), r.variantId || r.model, [...(r.optTags || [])].sort(),
-    r.optimizationContext, includeStep ? String(r.checkpointStep) : null]);
+    normalizeResultContext(r.optimizationContext), includeStep ? String(r.checkpointStep) : null]);
 }
 function poolMetric(records, metric) {
   const valid = records.filter(r => Number.isFinite(metricValue(r, metric)));
@@ -50,11 +97,37 @@ function trialGroups(records) {
   }
   return [...groups.values()];
 }
+function buildSeriesLabeler(rows) {
+  const titleToKeyIdx = new Map();
+  const rowKeys = new WeakMap();
+  const getKey = (r) => {
+    if (r && typeof r === "object") {
+      if (rowKeys.has(r)) return rowKeys.get(r);
+      const k = seriesKey(r);
+      rowKeys.set(r, k);
+      return k;
+    }
+    return seriesKey(r);
+  };
+  for (const x of rows) {
+    const title = x.variantLabel || x.variantId || x.model || "未命名";
+    const k = getKey(x);
+    let idxMap = titleToKeyIdx.get(title);
+    if (!idxMap) {
+      idxMap = new Map();
+      titleToKeyIdx.set(title, idxMap);
+    }
+    if (!idxMap.has(k)) idxMap.set(k, idxMap.size);
+  }
+  return (r) => {
+    const title = r.variantLabel || r.variantId || r.model || "未命名";
+    const idxMap = titleToKeyIdx.get(title);
+    if (!idxMap || idxMap.size < 2) return title;
+    return `${title} · ${(idxMap.get(getKey(r)) ?? 0) + 1} · ${r.protocol || ""} / ${r.deviceId || ""}`;
+  };
+}
 function seriesLabel(r, rows) {
-  const title = r.variantLabel || r.variantId || r.model || "未命名";
-  const alike = rows.filter(x => (x.variantLabel || x.variantId || x.model || "未命名") === title);
-  const seq = [...new Set(alike.map(x => seriesKey(x)))];
-  return seq.length < 2 ? title : `${title} · ${seq.indexOf(seriesKey(r))+1} · ${r.protocol || ""} / ${r.deviceId || ""}`;
+  return buildSeriesLabeler(rows)(r);
 }
 
 function metricMeta(metric) {
@@ -80,22 +153,23 @@ function formatStepShort(step) {
  */
 function renderStepScalingChart(results, metric = "success_rate") {
   const m = metricMeta(metric);
-  const numericRows = results.filter((r) => Number.isFinite(Number(r.checkpointStep)) && metricValue(r, metric) !== null);
+  const numericRows = results.filter((r) => numericCheckpointStep(r.checkpointStep) !== null && metricValue(r, metric) !== null);
   if (!numericRows.length) {
     return `<div class="empty">暂无带数字训练步数（如 5000 / 10000 / 20000）的 ${esc(m.label)} 记录。请录入或载入演示数据。</div>`;
   }
 
+  const labelOf = buildSeriesLabeler(numericRows);
   const byVariant = new Map();
   for (const r of numericRows) {
     const key = seriesKey(r);
-    if (!byVariant.has(key)) byVariant.set(key, { label: seriesLabel(r, numericRows), points: new Map() });
-    const step = Number(r.checkpointStep);
+    if (!byVariant.has(key)) byVariant.set(key, { label: labelOf(r), points: new Map() });
+    const step = numericCheckpointStep(r.checkpointStep);
     const bucket = byVariant.get(key).points.get(step) || [];
     bucket.push(r);
     byVariant.get(key).points.set(step, bucket);
   }
 
-  const allSteps = [...new Set(numericRows.map((r) => Number(r.checkpointStep)))].sort((a, b) => a - b);
+  const allSteps = [...new Set(numericRows.map((r) => numericCheckpointStep(r.checkpointStep)))].sort((a, b) => a - b);
   const series = [...byVariant.entries()].map(([id, obj], idx) => {
     const pts = [...obj.points.entries()]
       .sort((a, b) => a[0] - b[0])
@@ -163,9 +237,10 @@ function renderStepBarChart(results, selectedStep = "ALL", metric = "success_rat
     return `<div class="empty">当前筛选条件下暂无 ${esc(m.label)} 对比记录。</div>`;
   }
 
+  const labelOf = buildSeriesLabeler(filtered);
   const items = trialGroups(filtered)
     .map(rows => ({
-      label: seriesLabel(rows[0], filtered),
+      label: labelOf(rows[0]),
       step: rows[0].checkpointStep,
       isOpt: (rows[0].optTags || []).length > 0,
       val: poolMetric(rows, metric),
@@ -207,8 +282,9 @@ function renderAblationDiffTable(results) {
   for (const rows of trialGroups(results)) {
     const first = rows[0];
     // A moving "last" alias or a legacy record without run conditions cannot identify a control.
-    if (!Number.isInteger(Number(first.checkpointStep)) || (!first.isDemo && (!first.setup || !first.planContext))) continue;
-    const key = JSON.stringify([comparisonContext(first), Number(first.checkpointStep)]);
+    const stepNum = numericCheckpointStep(first.checkpointStep);
+    if (stepNum === null || (!first.isDemo && (!first.setup || !first.planContext))) continue;
+    const key = JSON.stringify([comparisonContext(first), stepNum]);
     if (!bins.has(key)) bins.set(key, {bases: [], opts: []});
     const group = bins.get(key);
     const summary = {

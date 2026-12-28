@@ -185,7 +185,7 @@
       "summary": "异构数据标准化与采样配比"
     }
   ],
-  "workbenchVersion": "3.0.0",
+  "workbenchVersion": "3.0.1",
   "upstreamRef": "9f4476652dc4371618fcbe1607620e2e3b9e46a2",
   "upstreamVersion": "0.7.2"
 }

@@ -248,7 +248,7 @@ function exportComparisonCSV() {
   const keys = [
     "variantId", "variantLabel", "policyId", "optTags", "checkpointStep", "isDemo",
     "run", "hardware", "deviceId", "dataset", "task", "calibration", "fps", "cameras",
-    "setup", "planContext", "optimizationContext", "protocol", "trials", "success", "success_rate", "selectAccuracy", "interventions",
+    "setup", "planContext", "optimizationContext", "rolloutContext", "protocol", "trials", "success", "success_rate", "selectAccuracy", "interventions",
     "smoothnessScore", "time", "delayP50", "delayP95", "failureTags", "notes",
   ];
   const safeCell = (val) => {
@@ -321,6 +321,7 @@ function recordEvaluationResult() {
     setup:JSON.stringify([p.ports, p.cameras, p.physicalIds||{}, p.calibrationDigest||"",p.training.seed]),
     planContext:JSON.stringify([v.base,v.batch,v.lr,v.weightDecay,v.gradClipNorm,v.chunkSize,v.nActionSteps,v.optimizerType,v.schedulerType,v.params,v.lossConfig,v.renameMap,p.dataPipeline.renameMap,p.training.evalSplit,p.training.evalFreq]),
     optimizationContext: JSON.stringify(v.optimizations || []),
+    rolloutContext: JSON.stringify([p.rollout || DEFAULT_ROLLOUT, v.rolloutParams || {}]),
     protocol,
     trials,
     success,
