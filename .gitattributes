@@ -1,7 +1,13 @@
-# Keep portable runners, catalogs and Ubuntu scripts usable after a Windows checkout.
+# Keep portable runners, catalogs, generated HTML, and Ubuntu scripts usable after a Windows checkout.
+RobotFlow.html text eol=lf
 src/*.py text eol=lf
 src/*.json text eol=lf
 src/registry/*.json text eol=lf
 src/scripts/*.sh text eol=lf
+src/web/*.html text eol=lf
+src/web/*.js text eol=lf
+src/web/*.css text eol=lf
 launch_studio.sh text eol=lf
 src/tests/*.py text eol=lf
+src/tests/*.cjs text eol=lf
+.github/workflows/*.yml text eol=lf

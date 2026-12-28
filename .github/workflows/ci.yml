@@ -1,0 +1,48 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build generated files
+        run: python -B src/build.py
+      - name: Check generated files
+        run: |
+          git ls-files --error-unmatch RobotFlow.html src/catalog.json
+          git diff --exit-code -- RobotFlow.html src/catalog.json
+      - name: Run Python unit tests
+        run: python -B -m unittest discover -s src/tests -p "test_*.py" -v
+      - name: Run offline workbench tests
+        run: node src/tests/offline.cjs
+
+  optional-data-and-merge:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional Parquet and safetensors test dependencies
+        run: python -m pip install --upgrade pip && python -m pip install numpy pyarrow safetensors
+      - name: Run Python unit tests with Parquet & safetensors coverage
+        run: python -B -m unittest discover -s src/tests -p "test_*.py" -v

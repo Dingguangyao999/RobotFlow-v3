@@ -12,6 +12,8 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -78,6 +80,10 @@ class Version30StudioTests(unittest.TestCase):
             _http_json(self.base, "/api/health")
         self.assertEqual(ctx.exception.code, 403)
 
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            _http_json(self.base, "/api/health", token=self.token, host="evil.example")
+        self.assertEqual(ctx.exception.code, 403)
+
         # Cross-origin rejected with 403
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             _http_json(self.base, "/api/identity", {"plan": {}}, token=self.token, origin="http://evil.example:9999")
@@ -104,6 +110,7 @@ class Version30StudioTests(unittest.TestCase):
         for k in ("serial_by_id", "cameras_by_path", "cameras_by_id", "can_interfaces", "gpu"):
             self.assertIn(k, scan)
 
+    @unittest.skipUnless(ss.HAS_PTY, "需要 POSIX PTY 子进程")
     def test_02_pty_recording_exact_protocol_calibration_prompt_and_rollout_subtask(self):
         # 1) Manual recorder: verify false-positive phrases do NOT set recording, and 1-based ordinal maps to 0-based index
         rec_script = (
@@ -242,19 +249,20 @@ class Version30StudioTests(unittest.TestCase):
         self.assertEqual(st_r["rolloutState"]["appliedTask"], "Pick up sponge")
 
     def test_03_rapid_exit_restart_race_and_sse_overflow_resync(self):
-        # Test rapid session exit + immediate restart never corrupts new session
-        for i in range(4):
-            _, snap = _http_json(self.base, "/api/session/start", {
-                "_testCmd": [sys.executable, "-u", "-c", f"print('run_{i}', flush=True)"],
-                "stage": "check",
-            }, token=self.token, origin=self.base)
-            for _ in range(30):
-                _, st = _http_json(self.base, "/api/session/status", token=self.token)
-                if not st["running"]:
-                    break
-                time.sleep(0.05)
-            self.assertEqual(st["sessionId"], snap["sessionId"])
-            self.assertEqual(st["returncode"], 0)
+        if ss.HAS_PTY:
+            # Test rapid session exit + immediate restart never corrupts new session
+            for i in range(4):
+                _, snap = _http_json(self.base, "/api/session/start", {
+                    "_testCmd": [sys.executable, "-u", "-c", f"print('run_{i}', flush=True)"],
+                    "stage": "check",
+                }, token=self.token, origin=self.base)
+                for _ in range(30):
+                    _, st = _http_json(self.base, "/api/session/status", token=self.token)
+                    if not st["running"]:
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(st["sessionId"], snap["sessionId"])
+                self.assertEqual(st["returncode"], 0)
 
         # Test SSE queue overflow emits explicit resync sentinel instead of silently stalling
         q = self.server.session_mgr.subscribe()
@@ -266,6 +274,25 @@ class Version30StudioTests(unittest.TestCase):
             self.assertEqual(pl["reason"], "overflow")
         finally:
             self.server.session_mgr.unsubscribe(q)
+
+    @unittest.skipIf(ss.HAS_PTY, "需要不支持 POSIX PTY 的系统")
+    def test_session_start_returns_conflict_when_pty_is_unavailable(self):
+        cmd = [sys.executable, "-c", "pass"]
+        with self.assertRaisesRegex(RuntimeError, "当前操作系统不支持 POSIX PTY 交互会话"):
+            self.server.session_mgr.start_command(cmd, stage="check")
+
+        plan = json.loads((ROOT / "examples" / "so101-three-models.json").read_text(encoding="utf-8"))
+        for body in ({"_testCmd": cmd, "stage": "check"}, {"plan": plan, "stage": "check"}):
+            with self.subTest(test_command="_testCmd" in body):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    _http_json(self.base, "/api/session/start", body, token=self.token, origin=self.base)
+                with ctx.exception as response:
+                    self.assertEqual(response.code, 409)
+                    error = json.load(response)["error"]
+                self.assertIn("不支持 POSIX PTY", error)
+                self.assertIn("Linux/Ubuntu", error)
+        _, status = _http_json(self.base, "/api/session/status", token=self.token)
+        self.assertFalse(status["running"])
 
     def test_04_single_authority_safety_gates_calibration_and_hardware_safety(self):
         plan = rf.validate(json.loads((ROOT / "examples" / "so101-three-models.json").read_text(encoding="utf-8")))
@@ -329,10 +356,10 @@ class Version30StudioTests(unittest.TestCase):
         plan_rt["runtime"]["pythonBin"] = "/opt/env/bin/python"
         plan_rt["variants"][0]["optimizations"] = [{"id": "remote_server", "params": {"endpoint": "127.0.0.1:8080"}}]
         ns = ss._build_preflight_args({"execute": False}, None)
-        ns.out = Path("/tmp/srv_out")
+        ns.out = Path(self.tmpdir.name) / "srv_out"
         prep = rf.preflight_execution(plan_rt, "policy-server", plan_rt["variants"][0], ns)
         self.assertEqual(prep["cmd"][:4], ["/opt/env/bin/python", "-u", "-m", "lerobot.scripts.lerobot_policy_server"])
-        self.assertIn("--config_path=/tmp/srv_out/policy_server.json", prep["cmd"])
+        self.assertIn(f"--config_path={ns.out / 'policy_server.json'}", prep["cmd"])
 
         # 7) Foxglove default port is 8766 (no collision with Studio 8765) and explicit collision with studio_port is rejected
         fg = copy.deepcopy(plan)
@@ -366,6 +393,9 @@ class Version30StudioTests(unittest.TestCase):
                 "cameraType": "intelrealsense",
             }, token=self.token, origin=self.base)
         self.assertEqual(ctx.exception.code, 400)
+
+        if not ss.HAS_PTY:
+            return
 
         # While a camera session is active, snapshot returns 409 Conflict
         _, snap = _http_json(self.base, "/api/session/start", {
@@ -438,6 +468,293 @@ class Version30StudioTests(unittest.TestCase):
             pm.merge_checkpoints(dir_a, dir_b, base / "ckpt_merged_3", alpha=0.5, execute=True)
         self.assertFalse((base / "ckpt_merged_3").exists())
 
+    def test_merge_config_mismatch_precedes_optional_import(self):
+        base = Path(self.tmpdir.name)
+        dir_a, dir_b = base / "a", base / "b"
+        cfg = {"type": "pi05", "rtc_training_max_delay": 8, "image_resolution": [224, 224]}
+        header = b'{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+        for path in (dir_a, dir_b):
+            path.mkdir()
+            (path / "model.safetensors").write_bytes(len(header).to_bytes(8, "little") + header + bytes(4))
+        (dir_a / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        for key, candidate in (
+            ("type", {**cfg, "type": "pi0", "rtc_training_max_delay": 3}),
+            ("rtc_training_max_delay", {**cfg, "rtc_training_max_delay": 3}),
+            ("image_resolution", {**cfg, "image_resolution": [256, 224]}),
+            ("empty_cameras", {**cfg, "empty_cameras": None}),
+            ("use_visual_memory", {**cfg, "use_visual_memory": True}),
+            ("max_state_dim", {**cfg, "max_state_dim": 64}),
+        ):
+            with self.subTest(key=key), patch.dict(sys.modules, {"safetensors": None}):
+                (dir_b / "config.json").write_text(json.dumps(candidate), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, key):
+                    pm.inspect_merge(dir_a, dir_b, base / "merged", alpha=0.5)
+        cfg["device"] = "cpu"
+        (dir_a / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        (dir_b / "config.json").write_text(json.dumps({**cfg, "device": "cuda"}), encoding="utf-8")
+        with patch.dict(sys.modules, {"safetensors": None}):
+            with self.assertRaisesRegex(RuntimeError, "缺少 safetensors"):
+                pm.inspect_merge(dir_a, dir_b, base / "merged", alpha=0.5)
+        (dir_b / "config.json").write_text(json.dumps({**cfg, "image_resolution": [256, 224]}), encoding="utf-8")
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            _http_json(self.base, "/api/pi05/merge", {
+                "ckptA": str(dir_a), "ckptB": str(dir_b), "outputDir": str(base / "merged"),
+                "pythonBin": sys.executable,
+            }, token=self.token, origin=self.base)
+        self.assertEqual(ctx.exception.code, 400)
+        self.assertIn("image_resolution", json.load(ctx.exception)["error"])
+
+    def test_rollout_deployed_snapshot_records_scoring_context(self):
+        plan = rf.validate(json.loads((ROOT / "examples" / "pi05-optimization-suite.json").read_text(encoding="utf-8")))
+        variant = next(v for v in plan["variants"] if v["optimizations"])
+        spec = ss.build_stage_execution({
+            "plan": plan, "stage": "rollout", "variantId": variant["variantId"], "checkpoint": "5000",
+        })
+        for path in spec["tmpFiles"]:
+            self.addCleanup(path.unlink, missing_ok=True)
+        dep = spec["deployedSnapshot"]
+        self.assertEqual(dep["run"], plan["run"])
+        key_order = (
+            "base", "batch", "lr", "weightDecay", "gradClipNorm", "chunkSize", "nActionSteps",
+            "optimizerType", "schedulerType", "params", "lossConfig", "renameMap",
+        )
+        for field, expected in {
+            "setup": [plan["ports"], plan["cameras"], plan.get("physicalIds") or {}, plan.get("calibrationDigest") or "", plan["training"]["seed"]],
+            "planContext": [
+                *(variant[k] for k in key_order), plan["dataPipeline"]["renameMap"],
+                plan["training"]["evalSplit"], plan["training"]["evalFreq"],
+            ],
+            "optimizationContext": variant["optimizations"],
+            "rolloutContext": [plan["rollout"], variant["rolloutParams"]],
+        }.items():
+            with self.subTest(field=field):
+                self.assertEqual(dep[field], json.dumps(expected, ensure_ascii=False, separators=(",", ":")))
+
+    def test_parse_train_log_file_and_dataset_inspection(self):
+        base = Path(self.tmpdir.name)
+        log_path = base / "训练.log"
+        with self.assertRaisesRegex(ValueError, "日志文件不存在"):
+            ss.parse_train_log_file(log_path)
+        log_path.write_text("header\n\x1b[32mstep:1K smpl:20 epch:0.5 loss:0.125\x1b[0m\n", encoding="utf-8")
+        parsed = ss.parse_train_log_file(log_path)
+        self.assertEqual(parsed["original_count"], 1)
+        self.assertEqual(parsed["invalid_lines"], 0)
+        self.assertEqual(parsed["points"], [{"step": 1000, "epch": 0.5, "loss": 0.125}])
+        code, via_http = _http_json(self.base, "/api/train/parse-log", {"logPath": str(log_path)}, token=self.token, origin=self.base)
+        self.assertEqual((code, via_http), (200, parsed))
+        # M4 + L1: malformed/non-finite metric lines skipped cleanly; max_points=1 works and <1 rejected
+        bad_log = base / "bad_metrics.log"
+        bad_log.write_text(
+            "step:100 epch:0.1 loss:0.50\n"
+            "step:200 epch:0.2 loss:1e-\n"
+            "step:300 epch:0.3 loss:1e999\n"
+            "step:400 epch:0.4 loss:0.25 lr:bad\n",
+            encoding="utf-8",
+        )
+        parsed_bad = ss.parse_train_log_file(bad_log, max_points=1)
+        self.assertEqual(parsed_bad["original_count"], 2)
+        self.assertEqual(parsed_bad["invalid_lines"], 2)
+        self.assertEqual(len(parsed_bad["points"]), 1)
+        self.assertEqual(parsed_bad["points"][0]["step"], 400)
+        with self.assertRaises(ValueError):
+            ss.parse_train_log_file(bad_log, max_points=0)
+        with log_path.open("r+b") as handle:
+            handle.truncate(50 * 1024 * 1024 + 1)
+        with self.assertRaisesRegex(ValueError, "日志文件过大"):
+            ss.parse_train_log_file(log_path)
+
+        dataset = base / "数据集"
+        (dataset / "meta").mkdir(parents=True)
+        (dataset / "meta" / "info.json").write_text('{"total_episodes": 2, "fps": 30}', encoding="utf-8")
+        body = {"datasetRoot": str(dataset)}
+        code, info = _http_json(self.base, "/api/dataset/inspect-dir", body, token=self.token, origin=self.base)
+        self.assertEqual(code, 200)
+        self.assertTrue(info["has_info"])
+        self.assertEqual(info["total_episodes"], 2)
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            _http_json(self.base, "/api/dataset/audit-quality", {"datasetRoot": str(dataset / "不存在"), "pythonBin": sys.executable}, token=self.token, origin=self.base)
+        self.assertEqual(ctx.exception.code, 400)
+        self.assertIn("不存在", json.load(ctx.exception)["error"])
+
+    def test_dataset_quality_distinguishes_absent_frame_column_from_null_index(self):
+        dataset = Path(self.tmpdir.name).resolve()
+        (dataset / "meta").mkdir()
+        (dataset / "meta" / "info.json").write_text(
+            '{"codebase_version": "v3.0", "fps": 30}', encoding="utf-8",
+        )
+        data = dataset / "data" / "chunk-000"
+        data.mkdir(parents=True)
+        readers = {}
+        for name, columns in (
+            ("file-000.parquet", {"episode_index": [0], "action": [[0.0]]}),
+            ("file-001.parquet", {"episode_index": [1], "action": [[0.0]], "frame_index": [None]}),
+        ):
+            path = data / name
+            path.touch()
+            parquet = MagicMock()
+            parquet.__enter__.return_value.schema_arrow.names = list(columns)
+            batch = MagicMock()
+            batch.to_pydict.return_value = columns
+            parquet.__enter__.return_value.iter_batches.return_value = [batch]
+            readers[path] = parquet
+
+        pq = SimpleNamespace(ParquetFile=readers.__getitem__)
+        with patch.dict(sys.modules, {
+            "numpy": SimpleNamespace(), "pyarrow": SimpleNamespace(parquet=pq), "pyarrow.parquet": pq,
+        }):
+            report = dq.analyze_dataset(dataset)
+        episodes = {episode["episode_index"]: episode for episode in report["episodes"]}
+        self.assertEqual(episodes[0]["non_monotonic_frames"], 0)
+        self.assertEqual(episodes[1]["non_monotonic_frames"], 1)
+
+    def test_09_stage5_hardening_regressions(self):
+        base = Path(self.tmpdir.name)
+
+        # H1: malformed metric line never crashes _ingest_line; reader failure on live proc enters FAULT and keeps camera locked
+        sess = ss.Session(
+            session_id="s_h1", stage="train", mode="standard", variant_id="v1",
+            cmd=["echo"], log_file=base / "h1.log", tmp_files=[], uses_camera=True,
+        )
+        self.server.session_mgr._ingest_line(sess, "step:100 epch:0.1 loss:1e- lr:bad")
+        self.server.session_mgr._ingest_line(sess, "step:200 epch:0.2 loss:1e999")
+        self.server.session_mgr._ingest_line(sess, "step:300 epch:0.3 loss:0.25")
+        self.assertEqual(len(sess.metrics), 1)
+        self.assertEqual(sess.metrics[0]["step"], 300)
+
+        mgr = ss.SessionManager(log_dir=base / "h1_logs")
+        mgr.camera_res.acquire_session("s_fault")
+        stub_proc = MagicMock()
+        stub_proc.pid = 999999
+        stub_proc.poll.return_value = None
+        stub_proc.wait.side_effect = ss.subprocess.TimeoutExpired(cmd=["x"], timeout=1.0)
+        fault_sess = ss.Session(
+            session_id="s_fault", stage="record", mode="standard", variant_id="",
+            cmd=["x"], log_file=base / "h1_logs" / "f.log", tmp_files=[], uses_camera=True,
+        )
+        fault_sess.proc = stub_proc
+        fault_sess.pgid = 999999
+        fault_sess.lifecycle = "RUNNING"
+        mgr._current = fault_sess
+        bad_log_handle = MagicMock()
+        bad_log_handle.write.side_effect = OSError("disk full")
+        with patch.object(ss.select, "select", side_effect=OSError("bad fd")), \
+             patch.object(ss, "_terminate_and_reap", return_value=(False, -1)):
+            mgr._reader_loop(fault_sess, -1, bad_log_handle)
+        self.assertEqual(fault_sess.lifecycle, "FAULT")
+        self.assertTrue(fault_sess.snapshot()["running"])
+        # Camera MUST remain reserved when child could not be confirmed stopped!
+        with self.assertRaises(RuntimeError):
+            mgr.camera_res.acquire_session("other_session")
+
+        # H2 + H3: input closed gate on stop() blocks send_action; oversized payload rejected; partial non-blocking writes loop cleanly
+        mgr2 = ss.SessionManager(log_dir=base / "h2_logs")
+        s2 = ss.Session(
+            session_id="s_h2", stage="rollout", mode="standard", variant_id="v1",
+            cmd=["x"], log_file=base / "h2_logs" / "r.log", tmp_files=[],
+        )
+        s2.lifecycle = "RUNNING"
+        s2.master_fd = 123
+        s2.rollout_state["ready"] = True
+        mgr2._current = s2
+        # Oversized interactive text > MAX_INTERACTIVE_BYTES rejected
+        with self.assertRaisesRegex(ValueError, "交互指令过长"):
+            mgr2.send_action(session_id="s_h2", action="set_task", text="a" * (ss.MAX_INTERACTIVE_BYTES + 10))
+        # Partial write + EAGAIN recovery writes full payload
+        written = bytearray()
+        calls = [0]
+        def fake_write(fd, data):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise BlockingIOError(ss.errno.EAGAIN, "would block")
+            chunk = bytes(data)[:4]
+            written.extend(chunk)
+            return len(chunk)
+        with patch.object(ss.select, "select", return_value=([], [123], [])), \
+             patch.object(ss.os, "write", side_effect=fake_write):
+            res = mgr2.send_action(session_id="s_h2", action="set_task", text="pick sponge")
+        self.assertTrue(res["ok"])
+        self.assertEqual(bytes(written), b"/subtask pick sponge\n")
+        # Closing input gate (as stop() does) immediately rejects queued send_action
+        with s2._fd_lock:
+            s2._input_closed = True
+        with self.assertRaisesRegex(RuntimeError, "交互会话已停止或结束"):
+            mgr2.send_action(session_id="s_h2", action="start")
+
+        # M1: start_command failure cleans up passed tmp_files even when failing early
+        tmp_f = base / "leaked_plan.json"
+        tmp_f.write_text("{}", encoding="utf-8")
+        with patch.object(ss, "HAS_PTY", False):
+            with self.assertRaises(RuntimeError):
+                mgr2.start_command([sys.executable, "-c", "pass"], stage="check", tmp_files=[tmp_f])
+        self.assertFalse(tmp_f.exists())
+
+        # H5 + M3: pi05_merge rejects NaN/Inf/1e999/missing type, and checks adapter_config.json + pretrained_path for LoRA
+        ma, mb = base / "ma", base / "mb"
+        ma.mkdir(); mb.mkdir()
+        header = b'{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+        for d in (ma, mb):
+            (d / "model.safetensors").write_bytes(len(header).to_bytes(8, "little") + header + bytes(4))
+        # M3: NaN / Infinity / overflow 1e999 / missing type
+        for bad_cfg in (
+            '{"type":"pi05","x":NaN}',
+            '{"type":"pi05","x":Infinity}',
+            '{"type":"pi05","x":1e999}',
+            '{"chunk_size":50}',
+        ):
+            (ma / "config.json").write_text('{"type":"pi05"}', encoding="utf-8")
+            (mb / "config.json").write_text(bad_cfg, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                pm.inspect_merge(ma, mb, base / "m_out_m3", alpha=0.5)
+        # H5: LoRA adapter checkpoints require identical adapter_config.json and pretrained_path
+        la, lb = base / "la", base / "lb"
+        la.mkdir(); lb.mkdir()
+        for d in (la, lb):
+            (d / "adapter_model.safetensors").write_bytes(len(header).to_bytes(8, "little") + header + bytes(4))
+            (d / "config.json").write_text(json.dumps({"type": "pi05", "pretrained_path": "/base/a"}), encoding="utf-8")
+            (d / "adapter_config.json").write_text(json.dumps({"r": 16, "lora_alpha": 32, "target_modules": ["q_proj"]}), encoding="utf-8")
+        # Mismatched adapter_config.json rejected
+        (lb / "adapter_config.json").write_text(json.dumps({"r": 8, "lora_alpha": 32, "target_modules": ["q_proj"]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "adapter_config.json"):
+            pm.inspect_merge(la, lb, base / "m_out_h5a", alpha=0.5)
+        # Matching adapter_config.json but different pretrained_path rejected for adapters
+        (lb / "adapter_config.json").write_text(json.dumps({"r": 16, "lora_alpha": 32, "target_modules": ["q_proj"]}), encoding="utf-8")
+        (lb / "config.json").write_text(json.dumps({"type": "pi05", "pretrained_path": "/base/b"}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "pretrained_path"):
+            pm.inspect_merge(la, lb, base / "m_out_h5b", alpha=0.5)
+
+        # M5 + M6: dataset_quality flags negative/float/gap frame_index AND cross-shard partial missing frame_index
+        ds = (base / "ds_m56").resolve()
+        (ds / "meta").mkdir(parents=True)
+        (ds / "meta" / "info.json").write_text('{"codebase_version":"v3.0","fps":30}', encoding="utf-8")
+        dchunk = ds / "data" / "chunk-000"
+        dchunk.mkdir(parents=True)
+        readers = {}
+        shard_specs = (
+            ("file-000.parquet", {"episode_index": [0, 0, 0], "action": [[], [], []], "frame_index": [-1, 0.5, 5]}),
+            ("file-001.parquet", {"episode_index": [1], "action": [[]], "frame_index": [0]}),
+            ("file-002.parquet", {"episode_index": [1], "action": [[]]}),  # missing frame_index for ep 1's second shard!
+        )
+        for name, cols in shard_specs:
+            p = dchunk / name
+            p.touch()
+            pq_mock = MagicMock()
+            pq_mock.__enter__.return_value.schema_arrow.names = list(cols)
+            batch = MagicMock()
+            batch.to_pydict.return_value = cols
+            pq_mock.__enter__.return_value.iter_batches.return_value = [batch]
+            readers[p] = pq_mock
+        pq_ns = SimpleNamespace(ParquetFile=readers.__getitem__)
+        with patch.dict(sys.modules, {"numpy": SimpleNamespace(), "pyarrow": SimpleNamespace(parquet=pq_ns), "pyarrow.parquet": pq_ns}):
+            rep = dq.analyze_dataset(ds)
+        eps = {e["episode_index"]: e for e in rep["episodes"]}
+        self.assertGreaterEqual(eps[0]["non_monotonic_frames"], 3)
+        self.assertTrue(any("非法/非整数/负值" in f for f in eps[0]["flags"]))
+        self.assertTrue(any("跳号/起点错位" in f for f in eps[0]["flags"]))
+        self.assertEqual(eps[0]["status"], "EXCLUDE")
+        self.assertTrue(eps[1]["partial_frame_col"])
+        self.assertTrue(any("帧索引覆盖不完整" in f for f in eps[1]["flags"]))
+        self.assertEqual(eps[1]["status"], "EXCLUDE")
+
     def test_07_dataset_quality_nan_inf_single_frame_multi_robot_and_real_50ep(self):
         try:
             import pyarrow as pa
@@ -453,7 +770,7 @@ class Version30StudioTests(unittest.TestCase):
             "codebase_version": "v3.0",
             "robot_type": "piper_follower",
             "fps": 30,
-            "total_episodes": 4,
+            "total_episodes": 6,
             "features": {
                 "action": {"shape": [7], "names": ["j1.pos", "j2.pos", "j3.pos", "j4.pos", "j5.pos", "j6.pos", "gripper.pos"]},
                 "observation.state": {"shape": [7], "names": ["j1.pos", "j2.pos", "j3.pos", "j4.pos", "j5.pos", "j6.pos", "gripper.pos"]},
@@ -476,23 +793,40 @@ class Version30StudioTests(unittest.TestCase):
             rows_ep.append(2); rows_fr.append(i); rows_ts.append(float("nan") if i == 10 else i / 30.0); rows_ac.append([v, v, v, v, v, v, v])
         # ep 3: single frame
         rows_ep.append(3); rows_fr.append(0); rows_ts.append(0.0); rows_ac.append([0.1] * 7)
+        # ep 4: duplicate, backward, missing and non-finite frame indices
+        for i in range(30):
+            rows_ep.append(4)
+            rows_fr.append({4: 3, 8: 2, 12: None, 16: float("inf")}.get(i, i))
+            rows_ts.append(i / 30.0)
+            rows_ac.append([i / 30.0] * 7)
 
         tbl = pa.table({"episode_index": rows_ep, "frame_index": rows_fr, "timestamp": rows_ts, "action": rows_ac})
         pq.write_table(tbl, syn / "data" / "chunk-000" / "file-000.parquet")
+        pq.write_table(pa.table({
+            "episode_index": [5] * 30,
+            "timestamp": [i / 30.0 for i in range(30)],
+            "action": [[i / 30.0] * 7 for i in range(30)],
+        }), syn / "data" / "chunk-000" / "file-001.parquet")
 
         rep = dq.analyze_dataset(syn)
         # Strict RFC 8259 JSON serialization MUST succeed without NaN/Inf
         serialized = json.dumps(rep, allow_nan=False)
         self.assertTrue(serialized)
         self.assertEqual(rep["unit_mode"], "rad_or_normalized")
-        self.assertEqual(rep["total_episodes"], 4)
-        self.assertEqual(rep["total_frames"], 91)  # includes 1-frame ep 3!
+        self.assertEqual(rep["total_episodes"], 6)
+        self.assertEqual(rep["total_frames"], 151)  # includes 1-frame ep 3
         ep_map = {e["episode_index"]: e for e in rep["episodes"]}
         self.assertEqual(ep_map[0]["status"], "PASS")
         self.assertEqual(ep_map[1]["status"], "EXCLUDE")
         self.assertEqual(ep_map[1]["non_finite"], 1)  # NOT double-counted!
         self.assertEqual(ep_map[2]["status"], "EXCLUDE")  # NaN timestamp NEVER passes!
         self.assertEqual(ep_map[3]["status"], "EXCLUDE")
+        self.assertEqual(ep_map[0]["non_monotonic_frames"], 0)
+        self.assertEqual(ep_map[4]["non_monotonic_frames"], 4)
+        self.assertEqual(ep_map[4]["status"], "EXCLUDE")
+        self.assertTrue(any("帧索引" in flag for flag in ep_map[4]["flags"]))
+        self.assertEqual(ep_map[5]["non_monotonic_frames"], 0)
+        self.assertEqual(ep_map[5]["status"], "PASS")
 
         # Optional real dataset check when ROBOTFLOW_TEST_DATASET is provided in local environment
         real_env = (os.environ.get("ROBOTFLOW_TEST_DATASET") or "").strip()

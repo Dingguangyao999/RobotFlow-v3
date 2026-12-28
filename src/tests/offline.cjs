@@ -20,7 +20,7 @@ const context=vm.createContext({structuredClone,atob,btoa,TextDecoder,TextEncode
  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
  window:{scrollTo(){}},events,saved});
 vm.runInContext(scripts.at(-1)[2],context,{timeout:7000,filename:"RobotFlow.html"});
-function run(){
+async function run(){
   const checks=[];
   const ok=(test,label)=>{if(!test)throw Error(label);checks.push(label)};
   const activate=(act,key="")=>events.click({target:{closest:()=>({dataset:{act,key}})}});
@@ -161,13 +161,62 @@ function run(){
   ok(dvHtml.includes("遥操试手感") && dvHtml.includes("新批次时间戳目录") && dvHtml.includes("现场随手标坏回合") && dvHtml.includes("现场高频调优参数"),"expanded field collection controls render in view 02");
   const roHtml=compareView();
   ok(roHtml.includes("/subtask") && roHtml.includes("/stop") && !roHtml.includes("/quit"),"rollout deck matches real LeRobot interactive protocol");
+  const scoringPlan=STATE.plan,scoringVariant=scoringPlan.variants[0];
+  const dep={sessionId:"test-rollout",variantId:scoringVariant.variantId,variantLabel:scoringVariant.label,policyId:scoringVariant.policyId,
+    task:scoringPlan.task,hardware:scoringPlan.hardware,deviceId:scoringPlan.deviceId,dataset:scoringPlan.dataset,calibration:scoringPlan.calibration,
+    fps:scoringPlan.fps,cameras:scoringPlan.cameras.map(c=>c.key).join("|"),run:"deployed_run",checkpointStep:" custom-step ",
+    setup:'[{"width":640,"fps":30.0}]',planContext:"[1e-05]",optimizationContext:'[{"z":2,"a":1}]'};
+  STUDIO.lastDeployedSnapshot=dep;
+  scoringPlan.run="edited_run";
+  await handleStudioAction("studioQuickScore","1");
+  const live=scoringPlan.results[0];
+  ok(live.run===dep.run && live.setup===dep.setup && live.planContext===dep.planContext &&
+    live.optimizationContext===dep.optimizationContext && live.checkpointStep==="custom-step","Studio score uses deployed context and preserves named checkpoint");
+  const manual={...live,setup:'[{"fps":30,"width":640}]',planContext:"[0.00001]",optimizationContext:'[{"a":1,"z":2}]'};
+  ok(seriesKey(live,true)===seriesKey(manual,true) && seriesKey(live)!==seriesKey({...manual,planContext:"[0.1]"}),
+    "Studio and manual score grouping compares context values");
+  // M7: rolloutContext separates differing rollout runtime configs (e.g., interpolationMultiplier 1 vs 2)
+  const rc1={...a,rolloutContext:'[{"interpolationMultiplier":1,"returnToInitialPosition":false},{}]'};
+  const rc2={...a,rolloutContext:'[{"returnToInitialPosition":false,"interpolationMultiplier":1},{}]'};
+  const rcDiff={...a,rolloutContext:'[{"interpolationMultiplier":2,"returnToInitialPosition":false},{}]'};
+  ok(seriesKey(rc1)===seriesKey(rc2) && seriesKey(rc1)!==seriesKey(rcDiff),"rolloutContext normalizes equivalent keys and separates differing rollout settings");
+  ok(!renderAblationDiffTable([rc1,{...opt,rolloutContext:rcDiff.rolloutContext}]).includes("<table>"),"ablation separates rolloutContext");
+  // M8: named checkpoint round-trips through migratePlan() while empty/zero/unsafe-int are rejected and never coerce to 0 in charts
+  const namedPlan=structuredClone(DEFAULT_EXAMPLE);
+  namedPlan.results=[{...live,checkpointStep:"custom-step"}];
+  ok(migratePlan(namedPlan).results[0].checkpointStep==="custom-step","migratePlan preserves safe named checkpointStep");
+  for(const badStep of ["","   ","0","-5","1.5","1e5","9007199254740993","../bad"]){
+    guard(p=>{p.results=[{...a,checkpointStep:badStep}];},"invalid checkpointStep rejected: "+badStep);
+  }
+  ok(!renderStepScalingChart([{...a,checkpointStep:""},{...a,checkpointStep:"custom-step"}]).includes("<svg"),"empty or named checkpointStep never coerced to 0 in scaling chart");
+  ok(!renderAblationDiffTable([{...a,checkpointStep:""},{...opt,checkpointStep:""}]).includes("<table>"),"empty checkpointStep skipped in ablation table");
+  // M9: 200-checkpoint renderStepBarChart completes fast without O(N^2) blowup
+  const manyRows=Array.from({length:200},(_,i)=>({...a,variantId:"v_"+(i%10),variantLabel:"Same Title",checkpointStep:100+i,protocol:"p"+(i%4),setup:'[{"width":640,"k":'+i+'}]'}));
+  const t0=Date.now();
+  const barSvg=renderStepBarChart(manyRows);
+  const dt=Date.now()-t0;
+  ok(barSvg.includes("<svg") && dt<2000,"200-checkpoint bar chart renders fast ("+dt+"ms)");
+  // L2: parseTrainingLog parses LeRobot plain-text .log with ANSI escapes and K suffix
+  const lerobotLog=parseTrainingLog("INFO start\n\x1b[32mstep:1K smpl:20 epch:0.5 loss:0.250 lr:1e-4\x1b[0m\nstep:1.5K loss:badval\nstep:2K epch:1.0 loss:0.125 lr:5e-5\n","train.log");
+  ok(lerobotLog.points.length===2 && lerobotLog.points[0].step===1000 && lerobotLog.points[1].step===2000 && lerobotLog.points[1].loss===0.125,"parseTrainingLog parses LeRobot plain-text log");
+  // L3: normalizeResultContext handles deep nesting safely and does not conflate 1e999 with null
+  const deep="[".repeat(500)+"]".repeat(500);
+  ok(normalizeResultContext(deep)===deep,"normalizeResultContext handles deeply nested JSON safely");
+  ok(normalizeResultContext("[1e999]")!==normalizeResultContext("[null]"),"normalizeResultContext does not conflate 1e999 with null");
+  STUDIO.lastDeployedSnapshot={...dep,run:undefined,setup:undefined,planContext:undefined,optimizationContext:undefined,checkpointStep:" 00500 "};
+  await handleStudioAction("studioQuickScore","0");
+  ok(scoringPlan.results[0].run===scoringPlan.run && scoringPlan.results[0].setup!==dep.setup && scoringPlan.results[0].checkpointStep===500,
+    "legacy Studio snapshot falls back to current form and parses numeric checkpoint");
   return checks;
 }
-const checks=vm.runInContext("("+run.toString()+")()",context,{timeout:15000,filename:"offline-assertions.js"});
-const summary={passed:checks.length,checks};
-if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(summary,null,2)+"\n","utf8");
-if(process.argv[3]){
-  const py=[...saved.entries()].find(([n])=>n.endsWith(".py"));
-  fs.writeFileSync(process.argv[3],py[1],"utf8");
+async function main(){
+  const checks=await vm.runInContext("("+run.toString()+")()",context,{timeout:15000,filename:"offline-assertions.js"});
+  const summary={passed:checks.length,checks};
+  if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(summary,null,2)+"\n","utf8");
+  if(process.argv[3]){
+    const py=[...saved.entries()].find(([n])=>n.endsWith(".py"));
+    fs.writeFileSync(process.argv[3],py[1],"utf8");
+  }
+  console.log("Passed "+checks.length+" checks against the bundled HTML (Node, DOM stubs).");
 }
-console.log("Passed "+checks.length+" checks against the bundled HTML (Node, DOM stubs).");
+main().catch(error=>{console.error(error);process.exitCode=1});

@@ -1411,6 +1411,7 @@ async function handleStudioAction(act, key) {
     case "studioQuickScore": {
       const dep = STUDIO.lastDeployedSnapshot;
       requireOk(dep && dep.sessionId, "请先通过上方按钮加载并运行一次真机推理后再使用快捷记分");
+      const checkpointStep = normalizeCheckpointStep(dep.checkpointStep) ?? "last";
       const isSuccess = key === "1";
       const v = p.variants.find((x) => x.variantId === dep.variantId);
       const protocol = ($("res-protocol")?.value || "studio_live_v1").trim();
@@ -1421,9 +1422,9 @@ async function handleStudioAction(act, key) {
         variantLabel: dep.variantLabel,
         policyId: dep.policyId,
         optTags: dep.optTags || [],
-        checkpointStep: dep.checkpointStep === "last" ? "last" : Number(dep.checkpointStep),
+        checkpointStep,
         isDemo: false,
-        run: p.run,
+        run: dep.run ?? p.run,
         hardware: dep.hardware,
         deviceId: dep.deviceId,
         dataset: dep.dataset,
@@ -1431,11 +1432,12 @@ async function handleStudioAction(act, key) {
         calibration: dep.calibration,
         fps: dep.fps,
         cameras: dep.cameras,
-        setup: JSON.stringify([p.ports, p.cameras, p.physicalIds || {}, p.calibrationDigest || "", p.training.seed]),
-        planContext: v
+        setup: dep.setup ?? JSON.stringify([p.ports, p.cameras, p.physicalIds || {}, p.calibrationDigest || "", p.training.seed]),
+        planContext: dep.planContext ?? (v
           ? JSON.stringify([v.base, v.batch, v.lr, v.weightDecay, v.gradClipNorm, v.chunkSize, v.nActionSteps, v.optimizerType, v.schedulerType, v.params, v.lossConfig, v.renameMap, p.dataPipeline.renameMap, p.training.evalSplit, p.training.evalFreq])
-          : dep.variantId,
-        optimizationContext: JSON.stringify(v?.optimizations || []),
+          : dep.variantId),
+        optimizationContext: dep.optimizationContext ?? JSON.stringify(v?.optimizations || []),
+        rolloutContext: dep.rolloutContext ?? JSON.stringify([p.rollout || DEFAULT_ROLLOUT, v?.rolloutParams || {}]),
         protocol,
         trials: 1,
         success: isSuccess ? 1 : 0,

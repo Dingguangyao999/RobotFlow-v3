@@ -10,8 +10,8 @@ import codecs
 import errno
 import hmac
 import json
+import math
 import os
-import pty
 import queue
 import re
 import secrets
@@ -21,7 +21,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import termios
 import threading
 import time
 import uuid
@@ -31,6 +30,15 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+try:
+    import pty
+    import termios
+except ImportError:
+    pty = termios = None
+
+HAS_PTY = (pty is not None and termios is not None and hasattr(os, "killpg"))
+PTY_UNAVAILABLE = "当前操作系统不支持 POSIX PTY 交互会话；Live Studio 实机控制与交互训练请在 Linux/Ubuntu 运行，Windows 下仍可使用离线单文件工作台、CLI 预览与非 PTY 接口。"
 
 SRC_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SRC_DIR.parent
@@ -100,6 +108,8 @@ CSP_HEADER = (
     "img-src data: blob: 'self'; connect-src 'self'; base-uri 'none'; "
     "form-action 'none'; frame-ancestors 'none'"
 )
+MAX_INTERACTIVE_BYTES = 4096
+MAX_LOG_BYTES = 50 * 1024 * 1024
 
 
 def _parse_step_num(raw: str) -> int:
@@ -111,7 +121,97 @@ def _parse_step_num(raw: str) -> int:
     elif s.endswith(("M", "m")):
         mult = 1_000_000
         s = s[:-1]
-    return int(round(float(s) * mult))
+    val = float(s) * mult
+    if not math.isfinite(val) or val < 0:
+        raise ValueError(f"非法步数: {raw}")
+    return int(round(val))
+
+
+def _parse_train_metric_line(clean: str) -> tuple[dict | None, bool]:
+    """Safely parse one training metric line; returns (point, matched_but_invalid)."""
+    m = TRAIN_LOG_RE.search(clean)
+    if not m:
+        return None, False
+    try:
+        step = _parse_step_num(m.group("step"))
+        epch = float(m.group("epch"))
+        loss = float(m.group("loss"))
+        if not (math.isfinite(epch) and math.isfinite(loss)):
+            return None, True
+        pt: dict = {"step": step, "epch": epch, "loss": loss}
+        for key in ("grdn", "lr", "step_s", "mem_gb"):
+            raw = m.group(key)
+            if raw:
+                val = float(raw)
+                if not math.isfinite(val):
+                    return None, True
+                pt[key] = val
+        return pt, False
+    except (ValueError, OverflowError):
+        return None, True
+
+
+def _signal_process_group(proc: subprocess.Popen | None, pgid: int | None, *, force: bool = False) -> str:
+    """Signal the session's recorded process group (POSIX) or process (Windows) without PGID re-query."""
+    has_pg = hasattr(os, "killpg")
+    sig = getattr(signal, "SIGKILL", signal.SIGTERM) if force else signal.SIGINT
+    if proc is None:
+        return sig.name if has_pg else "SIGTERM"
+    if has_pg:
+        target_pgid = pgid if pgid is not None else proc.pid
+        try:
+            os.killpg(target_pgid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+        return sig.name
+    try:
+        if force:
+            proc.kill()
+        else:
+            proc.terminate()
+    except OSError:
+        pass
+    return "SIGTERM"
+
+
+def _terminate_and_reap(proc: subprocess.Popen | None, pgid: int | None, *, force: bool = False, wait_timeout: float = 2.0) -> tuple[bool, int]:
+    """Terminate the entire process group with escalation and wait boundedly for the direct child."""
+    if proc is None:
+        return True, 0
+    rc = proc.poll()
+    if rc is not None:
+        # Ensure any straggler siblings in the recorded process group are also stopped on POSIX.
+        if hasattr(os, "killpg") and pgid is not None:
+            try:
+                os.killpg(pgid, getattr(signal, "SIGKILL", signal.SIGTERM) if force else signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+        return True, rc
+    _signal_process_group(proc, pgid, force=force)
+    try:
+        return True, proc.wait(timeout=wait_timeout)
+    except subprocess.TimeoutExpired:
+        pass
+    if not force:
+        if hasattr(os, "killpg") and pgid is not None:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+        else:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        try:
+            return True, proc.wait(timeout=min(wait_timeout, 2.0))
+        except subprocess.TimeoutExpired:
+            pass
+    _signal_process_group(proc, pgid, force=True)
+    try:
+        return True, proc.wait(timeout=2.0)
+    except subprocess.TimeoutExpired:
+        return False, -1
 
 
 def _strip_ansi(line: str) -> str:
@@ -308,33 +408,32 @@ def scan_hardware() -> dict:
 
 
 def parse_train_log_file(log_path: Path, max_points: int = 500) -> dict:
+    if not isinstance(max_points, int) or isinstance(max_points, bool) or max_points < 1:
+        raise ValueError(f"max_points 必须为正整数，收到 {max_points}")
     p = Path(log_path).expanduser().resolve()
     if not p.is_file():
         raise ValueError(f"日志文件不存在: {p}")
-    text = p.read_text(encoding="utf-8", errors="replace")
+    with p.open("rb") as log_file:
+        if os.fstat(log_file.fileno()).st_size > MAX_LOG_BYTES:
+            raise ValueError("日志文件过大（超过 50 MiB），请截断后重试")
+        data = log_file.read(MAX_LOG_BYTES + 1)
+    if len(data) > MAX_LOG_BYTES:
+        raise ValueError("日志文件过大（超过 50 MiB），请截断后重试")
     points = []
-    for line in text.splitlines():
-        m = TRAIN_LOG_RE.search(_strip_ansi(line))
-        if not m:
-            continue
-        pt = {
-            "step": _parse_step_num(m.group("step")),
-            "epch": float(m.group("epch")),
-            "loss": float(m.group("loss")),
-        }
-        if m.group("grdn"):
-            pt["grdn"] = float(m.group("grdn"))
-        if m.group("lr"):
-            pt["lr"] = float(m.group("lr"))
-        if m.group("step_s"):
-            pt["step_s"] = float(m.group("step_s"))
-        if m.group("mem_gb"):
-            pt["mem_gb"] = float(m.group("mem_gb"))
-        points.append(pt)
+    invalid_lines = 0
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        pt, bad = _parse_train_metric_line(_strip_ansi(line))
+        if bad:
+            invalid_lines += 1
+        elif pt is not None:
+            points.append(pt)
     orig = len(points)
     if orig > max_points:
-        points = [points[round(i * (orig - 1) / (max_points - 1))] for i in range(max_points)]
-    return {"log_path": str(p), "original_count": orig, "points": points}
+        if max_points == 1:
+            points = [points[-1]]
+        else:
+            points = [points[round(i * (orig - 1) / (max_points - 1))] for i in range(max_points)]
+    return {"log_path": str(p), "original_count": orig, "invalid_lines": invalid_lines, "points": points}
 
 
 class CameraReservation:
@@ -455,9 +554,13 @@ class Session:
         self.deployed_snapshot = dict(deployed_snapshot) if deployed_snapshot else None
         self.uses_camera = uses_camera
 
-        self.lifecycle = "STARTING"  # STARTING | RUNNING | STOPPING | FINISHED
+        self.lifecycle = "STARTING"  # STARTING | RUNNING | STOPPING | FINISHED | FAULT
         self.proc: subprocess.Popen | None = None
+        self.pgid: int | None = None
+        self._fd_lock = threading.Lock()
+        self._input_closed: bool = False
         self.master_fd: int | None = None
+        self.fault_reason: str = ""
         self.started_at = time.time()
         self.ended_at: float | None = None
         self.returncode: int | None = None
@@ -488,7 +591,7 @@ class Session:
         }
 
     def snapshot(self) -> dict:
-        running = self.lifecycle in ("STARTING", "RUNNING", "STOPPING")
+        running = self.lifecycle in ("STARTING", "RUNNING", "STOPPING", "FAULT")
         now = time.time()
         elapsed = round((now if running else (self.ended_at or now)) - self.started_at, 1)
         rec = dict(self.record_state)
@@ -500,6 +603,7 @@ class Session:
             "sessionId": self.session_id,
             "lifecycle": self.lifecycle,
             "running": running,
+            "faultReason": self.fault_reason,
             "pid": self.proc.pid if self.proc else None,
             "stage": self.stage,
             "mode": self.mode,
@@ -614,35 +718,46 @@ class SessionManager:
         session_id = uuid.uuid4().hex[:12]
         uses_camera = stage in CAMERA_BUSY_STAGES
         owned_tmps = list(tmp_files or [])
-
-        # Reserve session slot atomically; wait briefly if previous reader is finishing teardown
-        prev_event = None
-        with self._lock:
-            cur = self._current
-            if cur is not None and cur.lifecycle != "FINISHED":
-                if cur.proc is not None and cur.proc.poll() is None:
-                    raise RuntimeError(f"当前已有正在运行的任务 ({cur.stage}, session={cur.session_id})，请先停止后再启动新任务")
-                prev_event = cur.reader_done
-        if prev_event is not None:
-            if not prev_event.wait(timeout=3.0):
-                raise RuntimeError("上一会话清理尚未结束，请稍后重试")
-
-        if uses_camera:
-            self.camera_res.acquire_session(session_id)
-
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        safe_stage = re.sub(r"[^a-zA-Z0-9_-]", "_", stage or "task")
-        log_path = self.log_dir / f"{safe_stage}_{stamp}_{session_id}.log"
-
+        camera_acquired = False
         log_handle = None
         master_fd = None
         slave_fd = None
+        proc = None
+        pgid = None
+
         try:
+            if not HAS_PTY:
+                raise RuntimeError(PTY_UNAVAILABLE)
+
+            # Reserve session slot atomically; wait briefly if previous reader is finishing teardown
+            prev_event = None
+            with self._lock:
+                cur = self._current
+                if cur is not None and cur.lifecycle != "FINISHED":
+                    if cur.lifecycle == "FAULT":
+                        raise RuntimeError(f"上一会话 ({cur.stage}, session={cur.session_id}) 处于故障未退出状态，请先强停确认设备释放")
+                    if cur.proc is not None and cur.proc.poll() is None:
+                        raise RuntimeError(f"当前已有正在运行的任务 ({cur.stage}, session={cur.session_id})，请先停止后再启动新任务")
+                    prev_event = cur.reader_done
+            if prev_event is not None:
+                if not prev_event.wait(timeout=3.0):
+                    raise RuntimeError("上一会话清理尚未结束，请稍后重试")
+
+            if uses_camera:
+                self.camera_res.acquire_session(session_id)
+                camera_acquired = True
+
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            safe_stage = re.sub(r"[^a-zA-Z0-9_-]", "_", stage or "task")
+            log_path = self.log_dir / f"{safe_stage}_{stamp}_{session_id}.log"
+
             log_handle = log_path.open("x", encoding="utf-8", buffering=1)
             log_handle.write(f"# RobotFlow v3 Studio Session | id={session_id} | stage={stage} | started={datetime.now().isoformat()}\n")
             log_handle.write(f"# cmd: {rf.show(cmd)}\n")
 
             master_fd, slave_fd = pty.openpty()
+            if hasattr(os, "set_blocking"):
+                os.set_blocking(master_fd, False)
             try:
                 attrs = termios.tcgetattr(slave_fd)
                 termios.tcsetattr(slave_fd, termios.TCSANOW, attrs)
@@ -676,33 +791,40 @@ class SessionManager:
                     start_new_session=True,
                     close_fds=True,
                 )
+                pgid = proc.pid
                 sess.proc = proc
+                sess.pgid = pgid
                 sess.master_fd = master_fd
                 sess.lifecycle = "RUNNING"
+
+                # Transfer ownership before os.close so a failed close is never retried on a reused fd.
+                slave_to_close, slave_fd = slave_fd, None
+                os.close(slave_to_close)
+
+                threading.Thread(
+                    target=self._reader_loop,
+                    args=(sess, master_fd, log_handle),
+                    daemon=True,
+                ).start()
+                # Publish only after the reader owns the fd, log handle, and temp files.
+                master_fd = None
+                log_handle = None
+                owned_tmps = []
+                camera_acquired = False
                 self._current = sess
-
-            # Close slave_fd exactly once after child inherits it
-            os.close(slave_fd)
-            slave_fd = None
-
-            t = threading.Thread(
-                target=self._reader_loop,
-                args=(sess, master_fd, log_handle),
-                daemon=True,
-            )
-            t.start()
-            # Ownership of master_fd and log_handle transferred to reader thread
-            master_fd = None
-            log_handle = None
         except Exception:
+            if proc is not None:
+                _terminate_and_reap(proc, pgid, force=True, wait_timeout=2.0)
             if slave_fd is not None:
+                fd_to_close, slave_fd = slave_fd, None
                 try:
-                    os.close(slave_fd)
+                    os.close(fd_to_close)
                 except OSError:
                     pass
             if master_fd is not None:
+                fd_to_close, master_fd = master_fd, None
                 try:
-                    os.close(master_fd)
+                    os.close(fd_to_close)
                 except OSError:
                     pass
             if log_handle is not None:
@@ -715,7 +837,7 @@ class SessionManager:
                     tf.unlink(missing_ok=True)
                 except OSError:
                     pass
-            if uses_camera:
+            if camera_acquired:
                 self.camera_res.release_session(session_id)
             raise
 
@@ -739,22 +861,9 @@ class SessionManager:
             }
             sess.lines.append(entry)
 
-            # Live training metrics parser
-            m = TRAIN_LOG_RE.search(clean)
-            if m:
-                pt = {
-                    "step": _parse_step_num(m.group("step")),
-                    "epch": float(m.group("epch")),
-                    "loss": float(m.group("loss")),
-                }
-                if m.group("grdn"):
-                    pt["grdn"] = float(m.group("grdn"))
-                if m.group("lr"):
-                    pt["lr"] = float(m.group("lr"))
-                if m.group("step_s"):
-                    pt["step_s"] = float(m.group("step_s"))
-                if m.group("mem_gb"):
-                    pt["mem_gb"] = float(m.group("mem_gb"))
+            # Live training metrics parser (never raises on truncated/non-finite lines)
+            pt, _bad_metric = _parse_train_metric_line(clean)
+            if pt is not None:
                 sess.metrics.append(pt)
                 if len(sess.metrics) > 500:
                     sess.metrics = sess.metrics[-500:]
@@ -879,6 +988,23 @@ class SessionManager:
         buf = ""
         last_data_at = time.time()
         rc = -1
+        log_ok = True
+
+        def _write_log(text: str) -> None:
+            nonlocal log_ok
+            if not log_ok or not text:
+                return
+            try:
+                log_handle.write(text)
+            except OSError:
+                log_ok = False
+
+        def _safe_ingest(line: str, *, provisional: bool = False) -> None:
+            try:
+                self._ingest_line(sess, line, provisional=provisional)
+            except Exception as exc:
+                _write_log(f"\n# ingest_error={exc}\n")
+
         try:
             while True:
                 try:
@@ -888,7 +1014,11 @@ class SessionManager:
                 if rlist:
                     try:
                         chunk = os.read(master_fd, 4096)
+                    except BlockingIOError:
+                        continue
                     except OSError as exc:
+                        if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                            continue
                         if exc.errno == errno.EIO:
                             break
                         break
@@ -896,7 +1026,7 @@ class SessionManager:
                         break
                     text = decoder.decode(chunk, final=False)
                     if text:
-                        log_handle.write(text)
+                        _write_log(text)
                         buf += text
                         last_data_at = time.time()
                         while "\n" in buf or "\r" in buf:
@@ -907,54 +1037,72 @@ class SessionManager:
                             line = buf[:idx]
                             buf = buf[idx + 1:]
                             if line.strip():
-                                self._ingest_line(sess, line)
+                                _safe_ingest(line)
                 else:
                     # Flush unterminated prompts (e.g. calibration input("... press ENTER")) after short idle
                     if buf.strip() and (time.time() - last_data_at >= 0.25):
-                        self._ingest_line(sess, buf, provisional=True)
+                        _safe_ingest(buf, provisional=True)
                         buf = ""
                     if sess.proc is not None and sess.proc.poll() is not None:
                         break
             tail_text = decoder.decode(b"", final=True)
             if tail_text:
-                log_handle.write(tail_text)
+                _write_log(tail_text)
                 buf += tail_text
             if buf.strip():
-                self._ingest_line(sess, buf)
-            if sess.proc is not None:
-                rc = sess.proc.wait()
-            log_handle.write(f"\n# finished={datetime.now().isoformat()} exit_code={rc}\n")
+                _safe_ingest(buf)
         except Exception as exc:
-            try:
-                log_handle.write(f"\n# reader_error={exc}\n")
-            except OSError:
-                pass
+            _write_log(f"\n# reader_error={exc}\n")
         finally:
+            # Close interactive input & master fd first under _fd_lock so writers fail fast and never touch a closed fd.
+            with sess._fd_lock:
+                sess._input_closed = True
+                fd_to_close, sess.master_fd = sess.master_fd, None
+                if fd_to_close is not None:
+                    try:
+                        os.close(fd_to_close)
+                    except OSError:
+                        pass
+
+            # Always ensure child process & its process group are stopped and reaped before releasing hardware.
+            exited = True
+            if sess.proc is not None:
+                polled = sess.proc.poll()
+                if polled is not None:
+                    rc = polled
+                    if hasattr(os, "killpg") and sess.pgid is not None:
+                        try:
+                            os.killpg(sess.pgid, signal.SIGTERM)
+                        except (ProcessLookupError, PermissionError):
+                            pass
+                else:
+                    exited, rc = _terminate_and_reap(sess.proc, sess.pgid, force=False, wait_timeout=2.0)
+
+            _write_log(f"\n# finished={datetime.now().isoformat()} exit_code={rc} exited={exited}\n")
             try:
                 log_handle.close()
             except OSError:
                 pass
-            try:
-                os.close(master_fd)
-            except OSError:
-                pass
-            for tf in sess.tmp_files:
-                try:
-                    tf.unlink(missing_ok=True)
-                except OSError:
-                    pass
+
+            if exited:
+                for tf in sess.tmp_files:
+                    try:
+                        tf.unlink(missing_ok=True)
+                    except OSError:
+                        pass
             with self._lock:
-                sess.master_fd = None
-                sess.returncode = rc
-                sess.ended_at = time.time()
-                sess.lifecycle = "FINISHED"
+                sess.returncode = rc if exited else None
+                sess.ended_at = time.time() if exited else None
+                sess.lifecycle = "FINISHED" if exited else "FAULT"
+                if not exited:
+                    sess.fault_reason = "读取线程退出但子进程未能确认终止，设备保持锁定，请人工强停"
                 if sess.stage == "record":
-                    sess.record_state["status"] = "finished"
+                    sess.record_state["status"] = "finished" if exited else "holding"
                     sess.record_state["episodeStartedAt"] = None
                 if sess.stage == "rollout":
-                    sess.rollout_state["status"] = "finished"
+                    sess.rollout_state["status"] = "finished" if exited else "holding"
                 final_snap = sess.snapshot()
-            if sess.uses_camera:
+            if exited and sess.uses_camera:
                 self.camera_res.release_session(sess.session_id)
             sess.reader_done.set()
             self._broadcast("state", final_snap)
@@ -962,14 +1110,13 @@ class SessionManager:
     def send_action(self, *, session_id: str, action: str, text: str = "") -> dict:
         with self._lock:
             sess = self._current
-            if sess is None or sess.lifecycle != "RUNNING" or sess.master_fd is None:
+            if sess is None or sess.lifecycle != "RUNNING":
                 raise RuntimeError("当前没有运行中的交互任务")
             if not session_id or sess.session_id != session_id:
                 raise ValueError(f"会话标识不匹配（当前活跃会话={sess.session_id}），已拦截过期控制指令")
 
             stage = sess.stage
             mode = sess.mode
-            fd = sess.master_fd
             payload: bytes
             label: str
 
@@ -1025,14 +1172,38 @@ class SessionManager:
             else:
                 raise ValueError(f"当前阶段 ({stage}/{mode}) 不允许交互动作: {action}")
 
-        # Write OUTSIDE the session lock with bounded writability check so stop path never deadlocks
-        try:
-            _, wlist, _ = select.select([], [fd], [], 1.0)
-            if not wlist:
-                raise RuntimeError("交互终端写入超时，子进程可能阻塞，请改用停止按钮")
-            os.write(fd, payload)
-        except OSError as exc:
-            raise RuntimeError(f"写入交互终端失败: {exc}") from exc
+            if len(payload) > MAX_INTERACTIVE_BYTES:
+                raise ValueError(f"交互指令过长（{len(payload)} 字节，上限 {MAX_INTERACTIVE_BYTES} 字节）")
+
+        # Hold only the fd lock during bounded non-blocking I/O; stop() sets _input_closed under the same lock.
+        deadline = time.monotonic() + 1.0
+        with sess._fd_lock:
+            if sess._input_closed or sess.master_fd is None:
+                raise RuntimeError("交互会话已停止或结束，无法发送指令")
+            fd = sess.master_fd
+            view = memoryview(payload)
+            written_total = 0
+            try:
+                while written_total < len(view):
+                    if sess._input_closed or sess.master_fd is None:
+                        raise RuntimeError("交互会话已停止，指令发送已取消")
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError("交互终端写入超时，子进程可能阻塞，请改用停止按钮")
+                    _, wlist, _ = select.select([], [fd], [], remaining)
+                    if not wlist:
+                        raise RuntimeError("交互终端写入超时，子进程可能阻塞，请改用停止按钮")
+                    try:
+                        n = os.write(fd, view[written_total:])
+                    except BlockingIOError:
+                        continue
+                    if n <= 0:
+                        raise RuntimeError("交互终端写入中断（短写未完成），请检查子进程状态")
+                    written_total += n
+            except OSError as exc:
+                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    raise RuntimeError("交互终端写入超时，子进程可能阻塞，请改用停止按钮") from exc
+                raise RuntimeError(f"写入交互终端失败: {exc}") from exc
 
         self._ingest_line(sess, f"[Studio 按键] -> {label}")
         return {"ok": True, "sessionId": sess.session_id, "label": label}
@@ -1040,27 +1211,50 @@ class SessionManager:
     def stop(self, *, session_id: str = "", force: bool = False, wait_timeout: float = 0.0) -> dict:
         with self._lock:
             sess = self._current
-            if sess is None or sess.lifecycle == "FINISHED" or sess.proc is None or sess.proc.poll() is not None:
+            if sess is None or sess.lifecycle == "FINISHED" or sess.proc is None:
                 return {"ok": True, "already_stopped": True}
             if session_id and sess.session_id != session_id:
                 raise ValueError(f"停止请求的会话标识不匹配（当前={sess.session_id}）")
+            if sess.lifecycle != "FAULT" and sess.proc.poll() is not None:
+                return {"ok": True, "already_stopped": True}
             proc = sess.proc
+            pgid = sess.pgid
+            was_fault = sess.lifecycle == "FAULT"
             sess.lifecycle = "STOPPING"
-            sig = signal.SIGKILL if force else signal.SIGINT
-            try:
-                os.killpg(os.getpgid(proc.pid), sig)
-            except ProcessLookupError:
-                pass
             done_ev = sess.reader_done
-        self._ingest_line(sess, f"[Studio 控制] 已发送 {'SIGKILL' if force else 'SIGINT (优雅停止)'}")
-        if wait_timeout > 0:
+
+        # Close input gate under _fd_lock before signaling so no queued send_action() can write after stop().
+        with sess._fd_lock:
+            sess._input_closed = True
+
+        signal_name = _signal_process_group(proc, pgid, force=force)
+        self._ingest_line(sess, f"[Studio 控制] 已发送 {signal_name}{' (优雅停止)' if signal_name == 'SIGINT' else ''}")
+
+        if was_fault:
+            exited, rc = _terminate_and_reap(proc, pgid, force=force, wait_timeout=max(wait_timeout, 2.0))
+            if exited:
+                for tf in sess.tmp_files:
+                    try:
+                        tf.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                with self._lock:
+                    sess.returncode = rc
+                    sess.ended_at = time.time()
+                    sess.lifecycle = "FINISHED"
+                    sess.fault_reason = ""
+                    snap = sess.snapshot()
+                if sess.uses_camera:
+                    self.camera_res.release_session(sess.session_id)
+                self._broadcast("state", snap)
+            else:
+                with self._lock:
+                    sess.lifecycle = "FAULT"
+        elif wait_timeout > 0:
             if not done_ev.wait(timeout=wait_timeout):
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                _terminate_and_reap(proc, pgid, force=True, wait_timeout=2.0)
                 done_ev.wait(timeout=2.0)
-        return {"ok": True, "sessionId": sess.session_id, "signal": "SIGKILL" if force else "SIGINT"}
+        return {"ok": True, "sessionId": sess.session_id, "signal": signal_name}
 
 
 def _build_preflight_args(payload: dict, studio_port: int | None) -> argparse.Namespace:
@@ -1081,7 +1275,7 @@ def _build_preflight_args(payload: dict, studio_port: int | None) -> argparse.Na
     )
 
 
-def build_stage_execution(payload: dict, *, studio_port: int | None = None) -> dict:
+def build_stage_execution(payload: dict, *, studio_port: int | None = None, require_pty: bool = False) -> dict:
     """Validate via robotflow.preflight_execution() and build single-authority robotflow.py invocation."""
     raw_plan = payload.get("plan")
     stage = str(payload.get("stage") or "").strip()
@@ -1112,6 +1306,9 @@ def build_stage_execution(payload: dict, *, studio_port: int | None = None) -> d
         effective_cmd = prep["cmd"]
     else:
         effective_cmd = []
+
+    if require_pty and not HAS_PTY:
+        raise RuntimeError(PTY_UNAVAILABLE)
 
     rt_eff = rf._effective_runtime(p, variant if stage in ("train", "rollout") else None)
     env = rf._subprocess_env(rt_eff) or os.environ.copy()
@@ -1177,12 +1374,26 @@ def build_stage_execution(payload: dict, *, studio_port: int | None = None) -> d
             "optTags": [o["id"] for o in (variant.get("optimizations") or [])],
             "checkpointStep": resolved_ckpt,
             "task": p["task"],
+            "run": p["run"],
             "hardware": p["hardware"],
             "deviceId": p["deviceId"],
             "dataset": p["dataset"],
             "calibration": p["calibration"],
             "fps": p["fps"],
             "cameras": "|".join(c["key"] for c in p["cameras"]),
+            "setup": json.dumps([
+                p["ports"], p["cameras"], p.get("physicalIds") or {},
+                p.get("calibrationDigest") or "", p["training"]["seed"],
+            ], ensure_ascii=False, separators=(",", ":")),
+            "planContext": json.dumps([
+                variant["base"], variant["batch"], variant["lr"], variant["weightDecay"],
+                variant["gradClipNorm"], variant["chunkSize"], variant["nActionSteps"],
+                variant["optimizerType"], variant["schedulerType"], variant["params"],
+                variant["lossConfig"], variant["renameMap"], p["dataPipeline"]["renameMap"],
+                p["training"]["evalSplit"], p["training"]["evalFreq"],
+            ], ensure_ascii=False, separators=(",", ":")),
+            "optimizationContext": json.dumps(variant.get("optimizations") or [], ensure_ascii=False, separators=(",", ":")),
+            "rolloutContext": json.dumps([p.get("rollout") or {}, variant.get("rolloutParams") or {}], ensure_ascii=False, separators=(",", ":")),
             "returnToInitialPosition": bool(p["rollout"].get("returnToInitialPosition", False)),
         }
 
@@ -1428,7 +1639,7 @@ def make_handler(
                         )
                         self._send_json(snap)
                         return
-                    spec = build_stage_execution(body, studio_port=self._server_port())
+                    spec = build_stage_execution(body, studio_port=self._server_port(), require_pty=True)
                     snap = session_mgr.start_command(
                         spec["cmd"],
                         stage=spec["stage"],
@@ -1466,10 +1677,10 @@ def make_handler(
                         str(body.get("pythonBin") or "").strip(),
                         _discover_env_pythons("soarm", "lerobot"),
                     )
-                    cmd = [py_bin, str(SRC_DIR / "dataset_quality.py"), ds_root, "--json"]
+                    cmd = [py_bin, "-X", "utf8", str(SRC_DIR / "dataset_quality.py"), ds_root, "--json"]
                     if body.get("idleEps") not in (None, ""):
                         cmd.extend(["--idle-eps", str(float(body["idleEps"]))])
-                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+                    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", timeout=120, check=False)
                     if not proc.stdout.strip():
                         raise RuntimeError(proc.stderr.strip() or f"质量体检失败 (rc={proc.returncode})")
                     out = json.loads(proc.stdout)
@@ -1491,7 +1702,7 @@ def make_handler(
                         _discover_env_pythons("pi05", "soarm", "lerobot"),
                     )
                     cmd = [
-                        py_bin,
+                        py_bin, "-X", "utf8",
                         str(SRC_DIR / "pi05_merge.py"),
                         "--ckpt-a", ckpt_a,
                         "--ckpt-b", ckpt_b,
@@ -1501,7 +1712,7 @@ def make_handler(
                     ]
                     if execute:
                         cmd.append("--execute")
-                    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
+                    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", timeout=600, check=False)
                     if not proc.stdout.strip():
                         raise RuntimeError(proc.stderr.strip() or f"权重融合失败 (rc={proc.returncode})")
                     out = json.loads(proc.stdout)

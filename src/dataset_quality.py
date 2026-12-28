@@ -4,7 +4,8 @@
 Inspired by Robot Data Studio (Peter-cuhk/robot-data-studio) and LeRobot Dataset Visualizer.
 Strictly read-only: never writes into the source dataset directory.
 Multi-robot aware: infers arm, gripper, and base-velocity channels from feature names,
-adapts thresholds to radian vs degree scales, streams Parquet in bounded batches,
+adapts thresholds to radian vs degree scales, reads Parquet in batches of up to
+4096 rows, aggregates statistics by episode,
 and guarantees strict RFC 8259 JSON (allow_nan=False).
 """
 import argparse
@@ -121,7 +122,7 @@ def analyze_dataset(
     if not data_files:
         raise ValueError(f"未在 {root / 'data'} 找到任何 Parquet 数据文件")
 
-    # Stream Parquet in bounded batches to prevent high peak memory on large datasets
+    # Read Parquet in batches and retain per-episode rows for statistics.
     ep_rows: dict[int, dict[str, list]] = {}
     want_cols = ["episode_index", "frame_index", "timestamp", "observation.state", "action"]
     for pf in data_files:
@@ -133,6 +134,7 @@ def analyze_dataset(
             for batch in handle.iter_batches(batch_size=4096, columns=cols):
                 d = batch.to_pydict()
                 ep_col = d["episode_index"]
+                frame_col = d.get("frame_index")
                 ts_col = d.get("timestamp")
                 st_col = d.get("observation.state")
                 ac_col = d["action"]
@@ -142,8 +144,36 @@ def analyze_dataset(
                     ep = int(raw_ep)
                     bucket = ep_rows.get(ep)
                     if bucket is None:
-                        bucket = {"ts": [], "has_ts": ts_col is not None, "state": [], "has_state": st_col is not None, "action": []}
+                        bucket = {
+                            "ts": [], "has_ts": ts_col is not None,
+                            "state": [], "has_state": st_col is not None, "action": [],
+                            "frame_col_present_rows": 0,
+                            "frame_col_missing_rows": 0,
+                            "non_monotonic_frames": 0,
+                            "invalid_frame_values": 0,
+                            "frame_gaps": 0,
+                        }
                         ep_rows[ep] = bucket
+                    row_pos = len(bucket["action"])
+                    if frame_col is not None:
+                        bucket["frame_col_present_rows"] += 1
+                        frame_index = frame_col[i]
+                        valid_int = None
+                        if isinstance(frame_index, bool):
+                            valid_int = None
+                        elif isinstance(frame_index, int):
+                            valid_int = frame_index
+                        elif isinstance(frame_index, float) and math.isfinite(frame_index) and frame_index.is_integer():
+                            valid_int = int(frame_index)
+                        if valid_int is None or valid_int < 0:
+                            bucket["invalid_frame_values"] += 1
+                            bucket["non_monotonic_frames"] += 1
+                        elif valid_int != row_pos:
+                            if valid_int > row_pos:
+                                bucket["frame_gaps"] += 1
+                            bucket["non_monotonic_frames"] += 1
+                    else:
+                        bucket["frame_col_missing_rows"] += 1
                     if ts_col is not None:
                         bucket["ts"].append(ts_col[i])
                     if st_col is not None:
@@ -192,6 +222,10 @@ def analyze_dataset(
         b = ep_rows[ep]
         act_list = b["action"]
         n_frames = len(act_list)
+        non_mono_frames = b["non_monotonic_frames"]
+        partial_frame_col = bool(b["frame_col_present_rows"] > 0 and b["frame_col_missing_rows"] > 0)
+        invalid_frame_values = b["invalid_frame_values"]
+        frame_gaps = b["frame_gaps"]
         total_frames_all += n_frames
 
         # Check ragged rows or missing action dims
@@ -201,6 +235,10 @@ def analyze_dataset(
                 "episode_index": ep,
                 "length": n_frames,
                 "duration_s": round(n_frames / fps, 2),
+                "non_monotonic_frames": non_mono_frames,
+                "partial_frame_col": partial_frame_col,
+                "invalid_frame_values": invalid_frame_values,
+                "frame_gaps": frame_gaps,
                 "invalid": True,
                 "invalid_reason": "动作向量维度不一致或存在残缺行" if ragged else f"回合帧数过少 ({n_frames} 帧)",
             })
@@ -294,7 +332,10 @@ def analyze_dataset(
                 if math.isfinite(float(s)) and float(s) < 1e-4
             ]
 
-        is_clean_for_stats = (non_finite_total == 0 and non_finite_ts == 0 and not state_ragged and non_mono_ts == 0)
+        is_clean_for_stats = (
+            non_finite_total == 0 and non_finite_ts == 0 and not state_ragged
+            and non_mono_ts == 0 and non_mono_frames == 0 and not partial_frame_col
+        )
         if is_clean_for_stats:
             valid_lengths.append(n_frames)
             if p95_step is not None:
@@ -317,6 +358,10 @@ def analyze_dataset(
             "zero_var_dims": zero_var_dims,
             "timestamp_max_jitter_s": _safe_float(ts_jitter, 4),
             "non_monotonic_ts": non_mono_ts,
+            "non_monotonic_frames": non_mono_frames,
+            "partial_frame_col": partial_frame_col,
+            "invalid_frame_values": invalid_frame_values,
+            "frame_gaps": frame_gaps,
             "invalid": False,
         })
 
@@ -336,6 +381,22 @@ def analyze_dataset(
     suggested_delete = []
 
     for item in raw_eps:
+        non_mono_frames = item["non_monotonic_frames"]
+        partial_frame_col = item.get("partial_frame_col", False)
+        frame_flags = []
+        if partial_frame_col:
+            frame_flags.append("跨分片仅部分文件包含 frame_index 列（帧索引覆盖不完整）")
+        if non_mono_frames:
+            details = []
+            if item.get("invalid_frame_values"):
+                details.append(f"非法/非整数/负值 {item['invalid_frame_values']} 处")
+            if item.get("frame_gaps"):
+                details.append(f"跳号/起点错位 {item['frame_gaps']} 处")
+            rem = non_mono_frames - item.get("invalid_frame_values", 0) - item.get("frame_gaps", 0)
+            if rem > 0:
+                details.append(f"回退/重复 {rem} 处")
+            detail_txt = "，".join(details) if details else f"{non_mono_frames} 处"
+            frame_flags.append(f"帧索引异常 ({detail_txt})")
         if item.get("invalid"):
             episodes_out.append({
                 "episode_index": item["episode_index"],
@@ -351,11 +412,13 @@ def analyze_dataset(
                 "zero_var_dims": [],
                 "timestamp_max_jitter_s": None,
                 "non_monotonic_ts": 0,
+                "non_monotonic_frames": non_mono_frames,
+                "partial_frame_col": partial_frame_col,
                 "non_finite": 0,
                 "non_finite_ts": 0,
                 "score": 0,
                 "status": "EXCLUDE",
-                "flags": [item.get("invalid_reason") or "回合帧数过少或数据无效"],
+                "flags": [item["invalid_reason"], *frame_flags],
             })
             counts["EXCLUDE"] += 1
             suggested_delete.append(item["episode_index"])
@@ -381,6 +444,10 @@ def analyze_dataset(
             score -= 45
             hard_exclude = True
             flags.append(f"时间戳回退/重复 ({item['non_monotonic_ts']} 处)")
+        if non_mono_frames or partial_frame_col:
+            score -= 45
+            hard_exclude = True
+            flags.extend(frame_flags)
 
         if item["length"] < len_lo:
             score -= 28
@@ -417,7 +484,7 @@ def analyze_dataset(
             status = "PASS"
 
         counts[status] += 1
-        out_item = {k: v for k, v in item.items() if k not in ("invalid", "state_ragged")}
+        out_item = {k: v for k, v in item.items() if k not in ("invalid", "state_ragged", "invalid_frame_values", "frame_gaps")}
         out_item["score"] = score
         out_item["status"] = status
         out_item["flags"] = flags

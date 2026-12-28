@@ -9,6 +9,7 @@ either parent checkpoint or interpolating preprocessor/postprocessor normalizati
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -34,6 +35,37 @@ CONFIG_STRICT_KEYS = (
     "paligemma_variant",
     "action_expert_variant",
 )
+CONFIG_IGNORED_KEYS = frozenset({
+    "repo_id", "private", "tags", "license", "push_to_hub", "pretrained_path",
+    "pretrained_revision", "device",
+})
+CONFIG_ADAPTER_IGNORED_KEYS = frozenset({
+    "repo_id", "private", "tags", "license", "push_to_hub", "device",
+})
+
+
+def _reject_json_constant(token: str):
+    raise ValueError(f"配置文件包含非法非标准 JSON 数值常量 `{token}`，拒绝融合")
+
+
+def _validate_finite_json(obj, label: str) -> None:
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            raise ValueError(f"{label} 包含非有限浮点值（NaN/Inf/溢出），拒绝融合")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _validate_finite_json(v, f"{label}.{k}")
+    elif isinstance(obj, list):
+        for idx, v in enumerate(obj):
+            _validate_finite_json(v, f"{label}[{idx}]")
+
+
+def _load_strict_json_object(path: Path, label: str) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    if not isinstance(data, dict):
+        raise ValueError(f"{label} 必须为 JSON 对象: {path.name}")
+    _validate_finite_json(data, label)
+    return data
 
 
 def _sha256(path: Path) -> str:
@@ -117,19 +149,59 @@ def inspect_merge(ckpt_a: Path, ckpt_b: Path, output_dir: Path, alpha: float) ->
     if not cfg_b_path.is_file() or cfg_b_path.is_symlink():
         raise ValueError(f"检查点 B 缺少有效 config.json: {dir_b}")
 
-    cfg_a = json.loads(cfg_a_path.read_text(encoding="utf-8"))
-    cfg_b = json.loads(cfg_b_path.read_text(encoding="utf-8"))
-    for key in CONFIG_STRICT_KEYS:
-        if cfg_a.get(key) != cfg_b.get(key):
-            raise ValueError(f"检查点 A/B 的模型配置字段 `{key}` 不一致，拒绝融合")
+    cfg_a = _load_strict_json_object(cfg_a_path, "检查点 A config.json")
+    cfg_b = _load_strict_json_object(cfg_b_path, "检查点 B config.json")
+    if not isinstance(cfg_a.get("type"), str) or not cfg_a["type"].strip():
+        raise ValueError("检查点 A 的 config.json 缺少有效的模型 `type` 字段")
+    if not isinstance(cfg_b.get("type"), str) or not cfg_b["type"].strip():
+        raise ValueError("检查点 B 的 config.json 缺少有效的模型 `type` 字段")
+
+    # Detect PEFT/LoRA adapter checkpoints before deciding ignored keys
+    adapter_a_path = dir_a / "adapter_config.json"
+    adapter_b_path = dir_b / "adapter_config.json"
+    has_adapter_a = adapter_a_path.exists() or adapter_a_path.is_symlink()
+    has_adapter_b = adapter_b_path.exists() or adapter_b_path.is_symlink()
 
     # Select ONLY true policy/adapter weight shards via robotflow.weights_files()
     files_a = _collect_weight_shards(dir_a, "检查点 A")
     files_b = _collect_weight_shards(dir_b, "检查点 B")
     names_a = [f.name for f in files_a]
     names_b = [f.name for f in files_b]
+    is_adapter = (
+        has_adapter_a
+        or has_adapter_b
+        or any("adapter" in n.lower() for n in (*names_a, *names_b))
+    )
+
+    ignored_keys = CONFIG_ADAPTER_IGNORED_KEYS if is_adapter else CONFIG_IGNORED_KEYS
+    other_keys = (cfg_a.keys() | cfg_b.keys()) - ignored_keys - set(CONFIG_STRICT_KEYS)
+    for key in (*CONFIG_STRICT_KEYS, *sorted(other_keys)):
+        same_presence = (key in cfg_a) == (key in cfg_b)
+        same_value = json.dumps(cfg_a.get(key), sort_keys=True, allow_nan=False) == json.dumps(
+            cfg_b.get(key), sort_keys=True, allow_nan=False
+        )
+        if not same_presence or not same_value:
+            raise ValueError(f"检查点 A/B 的模型配置字段 `{key}` 不一致，拒绝融合")
+
     if names_a != names_b:
         raise ValueError(f"两个检查点的主权重分片文件不一致: {names_a} vs {names_b}")
+
+    adapter_config_sha = None
+    if is_adapter:
+        if not adapter_a_path.is_file() or adapter_a_path.is_symlink():
+            raise ValueError(f"适配器检查点 A 缺少有效 adapter_config.json: {dir_a}")
+        if not adapter_b_path.is_file() or adapter_b_path.is_symlink():
+            raise ValueError(f"适配器检查点 B 缺少有效 adapter_config.json: {dir_b}")
+        acfg_a = _load_strict_json_object(adapter_a_path, "检查点 A adapter_config.json")
+        acfg_b = _load_strict_json_object(adapter_b_path, "检查点 B adapter_config.json")
+        for key in sorted(acfg_a.keys() | acfg_b.keys()):
+            same_presence = (key in acfg_a) == (key in acfg_b)
+            same_value = json.dumps(acfg_a.get(key), sort_keys=True, allow_nan=False) == json.dumps(
+                acfg_b.get(key), sort_keys=True, allow_nan=False
+            )
+            if not same_presence or not same_value:
+                raise ValueError(f"适配器检查点 A/B 的 adapter_config.json 字段 `{key}` 不一致，拒绝融合")
+        adapter_config_sha = {"a_sha256": _sha256(adapter_a_path), "b_sha256": _sha256(adapter_b_path)}
 
     # Verify processor/normalization state is identical (never blindly average normalization stats!)
     proc_a = _collect_processor_artifacts(dir_a, set(names_a))
@@ -179,6 +251,8 @@ def inspect_merge(ckpt_a: Path, ckpt_b: Path, output_dir: Path, alpha: float) ->
         "alpha": alpha,
         "beta": round(1.0 - alpha, 6),
         "shards": names_a,
+        "is_adapter": is_adapter,
+        "adapter_config_sha256": adapter_config_sha,
         "processor_files_verified": sorted(proc_a.keys()),
         "total_tensors": total_tensors,
         "total_params": total_params,
@@ -257,6 +331,8 @@ def merge_checkpoints(ckpt_a: Path, ckpt_b: Path, output_dir: Path, alpha: float
             "total_tensors": plan["total_tensors"],
             "total_params": plan["total_params"],
             "processor_files_verified": plan["processor_files_verified"],
+            "is_adapter": plan.get("is_adapter", False),
+            "adapter_config_sha256": plan.get("adapter_config_sha256"),
             "shards": shard_hashes,
             "note": "Experimental Model Arithmetic interpolation of policy weights only; processor stats verified identical; original checkpoints untouched. Perform offline & safe hardware validation before deployment.",
         }

@@ -870,7 +870,7 @@ function compareView() {
     </tr>`;
   }).join("");
 
-  const condGroup = new Set(filteredResults.map((r) => JSON.stringify([r.protocol, r.run, r.hardware, r.deviceId, r.task, r.dataset, r.calibration, r.fps, r.cameras, r.setup])));
+  const condGroup = new Set(filteredResults.map((r) => JSON.stringify([r.protocol, r.run, r.hardware, r.deviceId, r.task, r.dataset, r.calibration, r.fps, r.cameras, normalizeResultContext(r.setup)])));
 
   return uiHeading(
     "06 · 真机推理评测与多维度可视化对比中心",
